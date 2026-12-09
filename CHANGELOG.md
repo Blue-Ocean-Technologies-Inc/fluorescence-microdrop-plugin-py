@@ -1,3 +1,9 @@
+## [v3.9.0](https://github.com/Blue-Ocean-Technologies-Inc/fluorescence-microdrop-plugin-py/releases/tag/v3.9.0) (2026-12-09)
+
+### Feat
+
+- light channels reported by the connected board ([`793df00`](https://github.com/Blue-Ocean-Technologies-Inc/fluorescence-microdrop-plugin-py/commit/793df0055abaf4436afc1a3ee84031e8e1b7ca68))
+
 ## [v3.8.0](https://github.com/Blue-Ocean-Technologies-Inc/fluorescence-microdrop-plugin-py/releases/tag/v3.8.0) (2026-10-30)
 
 ### Feat
