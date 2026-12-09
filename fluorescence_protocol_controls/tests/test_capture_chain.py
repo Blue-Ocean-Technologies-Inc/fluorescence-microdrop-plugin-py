@@ -10,22 +10,33 @@
 
 """Hardware-free tests for the capture-chain value contract: the
 `ChainEntry` model, tolerant parse/dump round trip, the ticked-rows
-filter, and the label sanitize/uniqueness helpers."""
+filter, the connected-board filter, and the label sanitize/uniqueness
+helpers."""
+
+# Standard library imports.
+import logging
 
 # Third-party imports.
 import pytest
 from pydantic import ValidationError
 
 # Microdrop package imports.
-from fluorescence_controller.consts import LED_WAVELENGTHS
+import fluorescence_controller.led_channels as led_channels
+import fluorescence_protocol_controls.capture_chain as capture_chain
+from fluorescence_controller.consts import LED_WAVELENGTHS, MULTI_CHANNEL
+from fluorescence_controller.led_channels import store_board_led_names
 from fluorescence_protocol_controls.capture_chain import (
     ChainEntry,
     chain_label,
     dump_chain,
+    on_board,
     parse_chain,
     sanitize_label,
     ticked,
 )
+
+#: A board naming its own light channels in its BOARD_ID identity.
+CUSTOM_LEDS = ["L1", "L2", "Z1", "Z2"]
 
 
 def _entry(**overrides):
@@ -73,12 +84,63 @@ def test_parse_chain_none_and_empty_list():
 def test_parse_chain_skips_invalid_entries_keeps_valid_siblings():
     good = _entry(label="GFP").model_dump()
     bad_wavelength = _entry(label="Bad").model_dump()
-    bad_wavelength["wavelength"] = "not-a-wavelength"
+    bad_wavelength["wavelength"] = ""
     bad_intensity = _entry(label="Negative").model_dump()
     bad_intensity["intensity"] = -5
 
     restored = parse_chain([good, bad_wavelength, bad_intensity])
     assert [e.label for e in restored] == ["GFP"]
+
+
+def test_another_boards_channel_name_survives_a_round_trip():
+    """A chain keeps the channel NAME: one the default board lacks still
+    loads (its board may not be connected yet) and saves unchanged."""
+    entries = [_entry(label="Z1_1", wavelength="Z1")]
+
+    restored = parse_chain(dump_chain(entries))
+
+    assert restored == entries
+    assert restored[0].wavelength == "Z1"
+
+
+# --- on_board ------------------------------------------------------------
+
+
+@pytest.fixture
+def custom_board(monkeypatch):
+    """A connected board naming its own channels (app globals as a dict)."""
+    store = {}
+    monkeypatch.setattr(
+        led_channels, "get_microdrop_redis_globals_manager", lambda: store
+    )
+    store_board_led_names({"device_id": "fluo_board", "leds": CUSTOM_LEDS})
+
+
+def test_led_index_resolves_against_the_connected_board(custom_board):
+    assert _entry(wavelength="Z1").led_index == 2
+
+
+def test_on_board_keeps_named_channels_and_mixes(custom_board):
+    entries = [
+        _entry(label="A", wavelength="L2"),
+        _entry(label="B", wavelength=MULTI_CHANNEL, proportions={0: 100}),
+    ]
+
+    assert on_board(entries) == entries
+
+
+def test_on_board_skips_and_warns_on_a_channel_the_board_lacks(custom_board, caplog):
+    entries = [
+        _entry(label="A", wavelength="L1"),
+        _entry(label="Blue", wavelength=LED_WAVELENGTHS[0]),
+    ]
+
+    with caplog.at_level(logging.WARNING, logger=capture_chain.__name__):
+        runnable = on_board(entries)
+
+    assert [e.label for e in runnable] == ["A"]
+    assert "'Blue' skipped" in caplog.text
+    assert LED_WAVELENGTHS[0] in caplog.text
 
 
 # --- ticked --------------------------------------------------------------
