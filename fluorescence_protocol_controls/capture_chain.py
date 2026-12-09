@@ -23,7 +23,6 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    field_validator,
     model_validator,
 )
 
@@ -37,6 +36,7 @@ from fluorescence_controller.consts import (
     MULTI_CHANNEL,
 )
 from fluorescence_controller.datamodels import LedIndex, LedProportion, scaled_duty
+from fluorescence_controller.led_channels import live_led_names
 from fluorescence_controls_ui.cameras.consts import ASI_GAIN_MAX, ASI_GAIN_MIN
 from fluorescence_controls_ui.consts import (
     CAMERA_LEAD_TIME_MS_DEFAULT,
@@ -51,11 +51,6 @@ from logger.logger_service import get_logger
 
 logger = get_logger(__name__)
 
-#: Short channel names for mix labels, from the wavelength names' initials
-#: ("Deep Red (660 nm)" -> "DR"), in LED_WAVELENGTHS order.
-LED_SHORT_NAMES = tuple(
-    "".join(word[0] for word in name.split(" (")[0].split()) for name in LED_WAVELENGTHS
-)
 #: The label token that marks a Multi-Channel capture.
 MULTI_CHANNEL_TOKEN = "Multi"
 
@@ -67,7 +62,12 @@ class ChainEntry(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     label: str
-    wavelength: str
+    # A light channel's name (the identity a chain stores), or MULTI_CHANNEL.
+    # Any name loads — the board may not be connected yet — and is resolved
+    # to a led index only at run time, against the connected board's names
+    # (see on_board): a name that board lacks is refused, never mapped by
+    # position.
+    wavelength: str = Field(min_length=1)
     intensity: int = Field(ge=LED_DUTY_MIN, le=LED_DUTY_MAX)
     frequency: int = Field(ge=LED_FREQUENCY_MIN, le=LED_FREQUENCY_MAX)
     exposure_ms: float = Field(ge=EXPOSURE_MS_MIN, le=EXPOSURE_MS_MAX)
@@ -104,13 +104,6 @@ class ChainEntry(BaseModel):
     # is also how every entry saved before mixes existed loads.
     proportions: dict[LedIndex, LedProportion] | None = None
 
-    @field_validator("wavelength")
-    @classmethod
-    def _wavelength_is_known(cls, value):
-        if value not in (*LED_WAVELENGTHS, MULTI_CHANNEL):
-            raise ValueError(f"Unknown LED wavelength: {value!r}")
-        return value
-
     @model_validator(mode="after")
     def _at_least_one_phase(self):
         if not (self.capture_start or self.capture_end):
@@ -135,7 +128,9 @@ class ChainEntry(BaseModel):
 
     @property
     def led_index(self) -> int:
-        return LED_WAVELENGTHS.index(self.wavelength)
+        """The connected board's index for this entry's channel name
+        (ValueError for a name it lacks — `on_board` filters those out)."""
+        return live_led_names().index(self.wavelength)
 
     def led_intensities(self) -> dict[int, int]:
         """The mix at this entry's intensity: every channel's duty (0 for a
@@ -179,6 +174,27 @@ def ticked(entries) -> list[ChainEntry]:
     return [e for e in entries if e.run]
 
 
+def on_board(entries) -> list[ChainEntry]:
+    """The entries the connected board can light: a mix, or one channel
+    it names. Each refused entry is warned about with the board's channels
+    and gets no light (nor capture)."""
+    led_names = live_led_names()
+    runnable = []
+
+    for entry in entries:
+        if entry.multi_channel or entry.wavelength in led_names:
+            runnable.append(entry)
+
+            continue
+
+        logger.warning(
+            f"Capture {entry.label!r} skipped: the light board has no "
+            f"{entry.wavelength!r} channel (available: {', '.join(led_names)})"
+        )
+
+    return runnable
+
+
 def sanitize_label(label: str) -> str:
     """A label reduced to a filename-safe form: alnum plus space/dash/
     underscore are kept, then spaces become underscores (the existing
@@ -188,14 +204,34 @@ def sanitize_label(label: str) -> str:
     return clean or "capture"
 
 
+def led_short_name(name: str) -> str:
+    """A light channel's short name for mix labels: a described colour's
+    initials ("Deep Red (660 nm)" -> "DR"), else the name itself ("L1")."""
+    colour, described, _ = name.partition(" (")
+
+    if not described:
+        return name
+
+    return "".join(word[0] for word in colour.split())
+
+
 def mix_label(proportions) -> str:
-    """A mix's label token: ``Multi`` plus each lit channel's short name and
-    share, e.g. ``Multi B100 G60 R25`` (channels at 0 % are left out)."""
-    shares = [
-        f"{LED_SHORT_NAMES[index]}{share}"
-        for index, share in sorted((proportions or {}).items())
-        if share
-    ]
+    """A mix's label token: ``Multi`` plus each lit channel's short name on
+    the connected board and its share, e.g. ``Multi B100 G60 R25`` (channels
+    at 0 % are left out; one past the board's channels is ``Ch<index>``)."""
+    led_names = live_led_names()
+    shares = []
+
+    for index, share in sorted((proportions or {}).items()):
+        if not share:
+            continue
+
+        if index < len(led_names):
+            name = led_short_name(led_names[index])
+        else:
+            name = f"Ch{index}"
+
+        shares.append(f"{name}{share}")
 
     return " ".join([MULTI_CHANNEL_TOKEN, *shares])
 

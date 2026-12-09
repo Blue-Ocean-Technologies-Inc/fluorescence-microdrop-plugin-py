@@ -21,7 +21,9 @@ import pytest
 from pydantic import ValidationError
 
 # Microdrop package imports.
+import fluorescence_controller.led_channels as led_channels
 from fluorescence_controller.consts import LED_WAVELENGTHS, MULTI_CHANNEL
+from fluorescence_controller.led_channels import store_board_led_names
 from fluorescence_protocol_controls.capture_chain import (
     ChainEntry,
     chain_label,
@@ -118,6 +120,30 @@ def test_mix_label_names_the_lit_channels():
     assert mix_label(MIX) == "Multi B100 G60 R25"
     assert mix_label({1: 0, 5: 40}) == "Multi DR40"
     assert mix_label({}) == "Multi"
+
+
+@pytest.fixture
+def board(monkeypatch):
+    """Connect a board announcing ``identity`` (app globals as a dict)."""
+    store = {}
+    monkeypatch.setattr(
+        led_channels, "get_microdrop_redis_globals_manager", lambda: store
+    )
+
+    return store_board_led_names
+
+
+def test_mix_label_on_the_six_colour_board_is_unchanged(board):
+    board({"device_id": "fluo_board"})
+
+    assert mix_label(MIX) == "Multi B100 G60 R25"
+
+
+def test_mix_label_uses_the_connected_boards_channel_names(board):
+    board({"device_id": "fluo_board", "leds": ["L1", "L2", "Z1", "Z2"]})
+
+    assert mix_label({0: 100, 2: 60, 3: 25}) == "Multi L1100 Z160 Z225"
+    assert mix_label({1: 10, 4: 5}) == "Multi L210 Ch45"
 
 
 def test_chain_label_spells_out_a_mix():

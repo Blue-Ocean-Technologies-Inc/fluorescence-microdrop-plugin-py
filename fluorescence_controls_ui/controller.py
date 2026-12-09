@@ -47,7 +47,6 @@ from .consts import (
     EXPOSURE_MS_MAX,
     EXPOSURE_MS_MIN,
     LED_PROPORTION_TRAITS,
-    LED_WAVELENGTHS,
     MULTI_CHANNEL,
     SET_LED,
     SET_LED_FREQUENCY,
@@ -211,7 +210,7 @@ class FluorescenceControlsController(BaseStatusController):
         """The PWM frequency of the panel's LED — every channel in
         Multi-Channel mode."""
         if self.model.multi_channel:
-            leds = range(len(LED_WAVELENGTHS))
+            leds = range(self.model.led_channel_count)
         else:
             leds = [self.model.led_index]
 
@@ -309,6 +308,9 @@ class FluorescenceControlsController(BaseStatusController):
 
     @observe("model:wavelength")
     def _wavelength_changed(self, event):
+        if self.model.following_board_channels:
+            return
+
         if self._live():
             self._publish_lighting(exclusive=True)
 
@@ -463,17 +465,28 @@ class FluorescenceControlsController(BaseStatusController):
                         for index, name in enumerate(LED_PROPORTION_TRAITS)
                     }
                 )
-            self.model.wavelength = row.wavelength
+
+            # A row naming another board's channel keeps the panel's choice:
+            # the panel only offers the connected board's channels.
+            if row.wavelength in self.model.wavelength_choices:
+                self.model.wavelength = row.wavelength
+            else:
+                logger.warning(
+                    f"Capture {row.label!r}: the light board has no "
+                    f"{row.wavelength!r} channel (available: "
+                    f"{', '.join(self.model.led_names)})"
+                )
         finally:
             self._loading_row = False
 
     @observe(f"model:{CHAIN_ROW_PARAM_TRAITS_EXPRESSION}")
     def _sync_panel_to_selected_row(self, event):
         """A panel edit re-saves into the selected row (guarded against
-        echoing a row-click load) and pushes the chain out. Switching the
-        row to Multi-Channel hands it the panel's shares too."""
+        echoing a row-click load, and against the panel following a
+        board's channel list) and pushes the chain out. Switching the row
+        to Multi-Channel hands it the panel's shares too."""
         row = self.model.chain_selection
-        if self._loading_row or row is None:
+        if self._loading_row or self.model.following_board_channels or row is None:
             return
 
         if event.name == "wavelength" and self.model.multi_channel:

@@ -53,11 +53,14 @@ DISCONNECTED = disconnected_topic(DEVICE_NAME)
 SEARCHING = searching_topic(DEVICE_NAME)
 # Raw measurement/telemetry lines from the board (shape TBD by the firmware).
 TELEMETRY = f"{DEVICE_NAME}/signals/telemetry"
-# Board identity parsed from the led_help response: JSON {"name", "leds"}.
+# Board identity: the whoami JSON {"device_id", ...}. An optional "leds" list
+# names the board's light channels in led-index order; a board without one
+# has the LED_WAVELENGTHS channels.
 BOARD_ID = f"{DEVICE_NAME}/signals/board_id"
 
-# LED channels: combo/index order matches the firmware's PWM channel table
-# (blue..deep_red on consecutive pins), so a UI combo index IS the led index.
+# LED channels of the fluorescence board: combo/index order matches the
+# firmware's PWM channel table (blue..deep_red on consecutive pins), so a UI
+# combo index IS the led index. Also the most channels any board may name.
 LED_WAVELENGTHS = (
     "Blue (460 nm)",
     "Cyan (490 nm)",
@@ -119,6 +122,14 @@ FIRMWARE_UPLOAD_FINISHED = firmware_upload_finished_topic(DEVICE_NAME)
 # routing is needed; the backend (requests/#) never sees them.
 PROTOCOL_STEP_FLUORESCENCE = f"{DEVICE_NAME}/signals/protocol_step_fluorescence"
 PROTOCOL_FLUORESCENCE_SESSION = f"{DEVICE_NAME}/signals/protocol_fluorescence_session"
+
+# App-globals keys this plugin owns. FLUORESCENCE_LED_NAMES_KEY: the
+# connected board's light-channel names in led-index order (its BOARD_ID
+# "leds", else LED_WAVELENGTHS), written only by
+# led_channels.store_board_led_names as the board identity is announced,
+# and reset to LED_WAVELENGTHS on a disconnect or a backend start.
+FLUORESCENCE_LED_NAMES_KEY = "fluorescence.led_names"
+APP_GLOBALS_KEYS = [FLUORESCENCE_LED_NAMES_KEY]
 
 # Topics actor declared by plugin subscribes to. The listener-name key MUST
 # match FluorescenceControllerBase.listener_name.

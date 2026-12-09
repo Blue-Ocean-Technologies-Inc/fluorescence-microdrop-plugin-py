@@ -18,7 +18,7 @@ Converts to/from Task 1's `ChainEntry` (`fluorescence_protocol_controls
 millisecond field name; the stored entry keeps its explicit unit)."""
 
 # Enthought library imports.
-from traits.api import Bool, Dict, Enum, HasTraits, Int, Range, Str, observe
+from traits.api import Bool, Dict, HasTraits, Int, Range, Str, observe
 
 # Microdrop package imports.
 from fluorescence_protocol_controls.capture_chain import ChainEntry
@@ -35,8 +35,8 @@ from .consts import (
     LED_DUTY_MIN,
     LED_FREQUENCY_MAX,
     LED_FREQUENCY_MIN,
+    LED_WAVELENGTHS,
     MULTI_CHANNEL,
-    WAVELENGTH_CHOICES,
 )
 
 
@@ -73,8 +73,10 @@ class FluorescenceChainRow(CapturePhases):
     the panel's Start/End toggles edit them via the live binding."""
 
     label = Str()
-    #: One LED, or MULTI_CHANNEL to fire the `proportions` mix.
-    wavelength = Enum(*WAVELENGTH_CHOICES)
+    #: One light channel's name, or MULTI_CHANNEL to fire the `proportions`
+    #: mix. Any name: a row may name a channel of another board, which a run
+    #: refuses rather than mapping by position.
+    wavelength = Str(LED_WAVELENGTHS[0])
     intensity = Range(LED_DUTY_MIN, LED_DUTY_MAX, value=50)
     frequency = Range(LED_FREQUENCY_MIN, LED_FREQUENCY_MAX, value=40000)
     exposure = Range(float(EXPOSURE_MS_MIN), float(EXPOSURE_MS_MAX), value=10.0)

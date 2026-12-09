@@ -302,3 +302,36 @@ def test_mix_row_click_while_lit_lights_the_rows_mix(lit, model, published):
     model.chain_selection = row
 
     assert published[-1] == _mix(led_1=50)
+
+
+# --- following the connected board's channel names ----------------------------------
+
+#: A board naming its own light channels in its BOARD_ID identity.
+CUSTOM_LEDS = ["L1", "L2", "Z1", "Z2"]
+
+
+def test_board_change_leaves_the_selected_row_and_preference_alone(
+    lit, model, helper, published
+):
+    row = FluorescenceChainRow(wavelength=LED_WAVELENGTHS[2])
+    model.chain_rows = [row]
+    model.chain_selection = row
+    published.clear()
+
+    model.led_names = CUSTOM_LEDS
+
+    assert model.wavelength == CUSTOM_LEDS[0]
+    assert model.chain_selection is row
+    assert row.wavelength == LED_WAVELENGTHS[2]
+    assert helper.wavelength == LED_WAVELENGTHS[2]
+    assert published == []
+
+
+def test_returning_board_shows_the_saved_choice_again(controller, model, helper):
+    model.wavelength = LED_WAVELENGTHS[3]
+    model.led_names = CUSTOM_LEDS
+
+    model.led_names = list(LED_WAVELENGTHS)
+
+    assert model.wavelength == LED_WAVELENGTHS[3]
+    assert helper.wavelength == LED_WAVELENGTHS[3]

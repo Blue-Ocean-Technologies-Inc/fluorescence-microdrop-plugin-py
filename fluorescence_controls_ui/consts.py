@@ -66,17 +66,16 @@ halted_color = ERROR_COLOR
 INTENSITY_DEFAULT, FREQUENCY_DEFAULT = 50, 40000
 
 # Multi-Channel mix: one proportion (% of the master intensity) per LED
-# channel, trait names in LED_WAVELENGTHS order. Default 0 keeps every
-# channel dark until the operator dials a mix in.
+# channel, trait names in led-index order — as many as LED_WAVELENGTHS, the
+# most channels a board may name; the pane shows the connected board's
+# count. Default 0 keeps every channel dark until the operator dials a mix in.
 LED_PROPORTION_TRAITS = tuple(
     f"led_proportion_{index}" for index in range(len(LED_WAVELENGTHS))
 )
+#: The share rows' name labels (model Str traits, kept on the board's names).
+LED_PROPORTION_LABEL_TRAITS = tuple(f"{name}_label" for name in LED_PROPORTION_TRAITS)
 LED_PROPORTION_MIN, LED_PROPORTION_MAX = 0, 100
 LED_PROPORTION_DEFAULT = 0
-
-# The pane's and a chain row's wavelength choices: one LED, or the
-# MULTI_CHANNEL proportion mix above.
-WAVELENGTH_CHOICES = (*LED_WAVELENGTHS, MULTI_CHANNEL)
 
 # Camera defaults (the standalone config values, shown in ms — the camera
 # itself takes microseconds; the controller converts).

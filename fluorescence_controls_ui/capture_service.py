@@ -48,7 +48,11 @@ from fluorescence_controller.consts import ALL_LEDS_OFF
 from fluorescence_controller.datamodels import (
     protocol_set_fluorescence_publisher,
 )
-from fluorescence_protocol_controls.capture_chain import sanitize_label, ticked
+from fluorescence_protocol_controls.capture_chain import (
+    on_board,
+    sanitize_label,
+    ticked,
+)
 from fluorescence_protocol_controls.consts import LED_STABILIZATION_S
 from microdrop_application.helpers import get_current_experiment_directory
 from pluggable_protocol_tree.execution.step_context import wait_first
@@ -381,7 +385,7 @@ def run_burst(
     folder = burst_folder(step_desc, dotted_id)
 
     try:
-        for entry in ticked(entries):
+        for entry in on_board(ticked(entries)):
             apply_camera_settings(entry)
             arm_applied()
             protocol_set_fluorescence_publisher.publish(

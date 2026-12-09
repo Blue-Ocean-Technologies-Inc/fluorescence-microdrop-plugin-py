@@ -34,7 +34,7 @@ from microdrop_utils.traitsui_qt_helpers import (
 )
 
 # Local imports.
-from .consts import LED_PROPORTION_TRAITS, LED_WAVELENGTHS
+from .consts import LED_PROPORTION_LABEL_TRAITS, LED_PROPORTION_TRAITS
 
 
 # Every section is collapsible: an arrow glyph acts as the section header and
@@ -124,12 +124,20 @@ led_mix_preset_pick_row = HGroup(
     ),
 )
 
+# One share row per channel of the connected board: rows past its channel
+# count hide, and each row's label is the board's name for that channel.
 multi_channel_group = VGroup(
     _collapse_header("show_multi_channel", "Multi-Channel Mix"),
     VGroup(
         *[
-            Item(name, label=f"{wavelength} (%)", tooltip=MULTI_CHANNEL_TOOLTIP)
-            for name, wavelength in zip(LED_PROPORTION_TRAITS, LED_WAVELENGTHS)
+            HGroup(
+                UItem(label, style="readonly"),
+                UItem(name, tooltip=MULTI_CHANNEL_TOOLTIP),
+                visible_when=f"led_channel_count > {index}",
+            )
+            for index, (name, label) in enumerate(
+                zip(LED_PROPORTION_TRAITS, LED_PROPORTION_LABEL_TRAITS)
+            )
         ],
         led_mix_preset_save_row,
         led_mix_preset_pick_row,
@@ -156,7 +164,9 @@ params_group = VGroup(
     Item(
         "wavelength",
         label="Wavelength",
-        tooltip="One LED, or Multi-Channel to light several at once with the mix below",
+        editor=EnumEditor(name="wavelength_choices"),
+        tooltip="One light channel of the connected board, or Multi-Channel to "
+        "light several at once with the mix below",
     ),
     Item("intensity", label="Intensity (%)"),
     multi_channel_group,
