@@ -22,6 +22,7 @@ from .fluorescence_controller_base import FluorescenceControllerBase
 from .interfaces.i_fluorescence_control_mixin_service import (
     IFluorescenceControlMixinService,
 )
+from .led_channels import store_board_led_names
 
 # Logger import.
 from logger.logger_service import get_logger
@@ -39,6 +40,12 @@ class FluorescenceControllerPlugin(PeripheralDeviceControllerPlugin):
     # Compose only the fluorescence mixins onto the fluorescence controller base.
     _mixin_protocol = IFluorescenceControlMixinService
     _controller_base_class = FluorescenceControllerBase
+
+    def start(self):
+        """Start with no board's light channels stored: a board announces
+        its own once it connects."""
+        store_board_led_names()
+        super().start()
 
     def _service_offers_default(self):
         """Return the service offers."""

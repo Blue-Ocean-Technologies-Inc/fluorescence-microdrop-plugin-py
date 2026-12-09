@@ -13,7 +13,6 @@ from traits.api import (
     Bool,
     Button,
     Dict,
-    Enum,
     Event,
     Instance,
     Int,
@@ -27,6 +26,7 @@ from traits.observation.api import parse
 
 # Microdrop package imports.
 from fluorescence_controller.datamodels import scaled_duty
+from fluorescence_controller.led_channels import live_led_names
 from template_status_and_controls.base_model import BaseStatusModel
 
 # Microdrop utils imports.
@@ -50,13 +50,13 @@ from .consts import (
     LED_FREQUENCY_MAX,
     LED_FREQUENCY_MIN,
     LED_PROPORTION_DEFAULT,
+    LED_PROPORTION_LABEL_TRAITS,
     LED_PROPORTION_MAX,
     LED_PROPORTION_MIN,
     LED_PROPORTION_TRAITS,
     LED_WAVELENGTHS,
     MULTI_CHANNEL,
     PERSISTED_CONTROL_TRAITS,
-    WAVELENGTH_CHOICES,
     connected_color,
     disconnected_color,
     halted_color,
@@ -125,8 +125,28 @@ class FluorescenceStatusModel(BaseStatusModel, CapturePhases):
     # Chain-row labels are DERIVED (image_tag_wavelength_index, read-only
     # in the table); the panel edits only this optional tag.
     image_tag = Str("")
-    #: One LED, or MULTI_CHANNEL to drive the per-channel proportion mix.
-    wavelength = Enum(*WAVELENGTH_CHOICES)
+
+    #: The connected board's light-channel names in led-index order: its
+    #: BOARD_ID "leds", else LED_WAVELENGTHS. Starts from the stored names
+    #: so a persisted choice survives until the board announces itself.
+    led_names = List(Str)
+
+    #: The wavelength combo's choices: every channel, then MULTI_CHANNEL.
+    wavelength_choices = Property(List(Str), observe="led_names.items")
+
+    #: How many Multi-Channel share rows the board has.
+    led_channel_count = Property(Int, observe="led_names.items")
+
+    #: One of `wavelength_choices` — a channel name, or MULTI_CHANNEL to
+    #: drive the per-channel proportion mix. A name the board lacks is
+    #: shown as the saved preference, else the board's first channel
+    #: (`_show_board_channels`).
+    wavelength = Str(LED_WAVELENGTHS[0])
+
+    #: True while `wavelength` follows the channel list rather than the
+    #: operator: a display-only change, never saved as the preference and
+    #: kept out of chain rows and the light by the controller.
+    following_board_channels = Bool(False)
 
     #: True while the panel drives (and edits rows as) the Multi-Channel mix.
     multi_channel = Property(Bool, observe="wavelength")
@@ -177,6 +197,7 @@ class FluorescenceStatusModel(BaseStatusModel, CapturePhases):
         logger.debug(
             "Fluorescence Status Model: Initial fluorescence preferences to model sync"
         )
+
         self._self_preference_change = True
         self.trait_set(
             **{
@@ -186,6 +207,8 @@ class FluorescenceStatusModel(BaseStatusModel, CapturePhases):
         )
         # private trait to stop pull preference observer acting on self updates
         self._self_preference_change = False
+
+        self._show_board_channels()
 
     # ------------------------------------------------------------------ #
     # Collapsible-section switches (view headers toggle these)             #
@@ -200,9 +223,54 @@ class FluorescenceStatusModel(BaseStatusModel, CapturePhases):
     def _get_multi_channel(self):
         return self.wavelength == MULTI_CHANNEL
 
+    def _led_names_default(self):
+        return list(live_led_names())
+
+    def _get_wavelength_choices(self):
+        return [*self.led_names, MULTI_CHANNEL]
+
+    def _get_led_channel_count(self):
+        return len(self.led_names)
+
+    @observe("led_names.items")
+    def _follow_board_channels(self, event):
+        self._show_board_channels()
+
+    def _show_board_channels(self):
+        """Relabel the share rows for the board, and show a choice it has
+        no channel for as the saved preference (the operator's choice when
+        its board returns), else as the board's first channel. Display
+        only: the saved preference is left as it is."""
+        self._label_proportion_rows()
+
+        if self.wavelength in self.wavelength_choices:
+            return
+
+        saved = self.preferences.wavelength
+        shown = saved if saved in self.wavelength_choices else self.led_names[0]
+
+        self.following_board_channels = True
+
+        try:
+            self.wavelength = shown
+        finally:
+            self.following_board_channels = False
+
+    def _label_proportion_rows(self):
+        """Name each share row after its channel; rows past the board's
+        channels are hidden by the view and left blank."""
+        names = [*self.led_names, *[""] * len(LED_PROPORTION_LABEL_TRAITS)]
+
+        self.trait_set(
+            **{
+                label: f"{name} (%)" if name else ""
+                for label, name in zip(LED_PROPORTION_LABEL_TRAITS, names)
+            }
+        )
+
     @property
     def led_index(self) -> int:
-        return LED_WAVELENGTHS.index(self.wavelength)
+        return self.led_names.index(self.wavelength)
 
     def led_intensities(self):
         """Return the Multi-Channel mix: led index -> duty at the current
@@ -214,11 +282,11 @@ class FluorescenceStatusModel(BaseStatusModel, CapturePhases):
         }
 
     def led_proportions(self):
-        """Return the Multi-Channel shares: led index -> proportion (%)."""
-        return {
-            index: getattr(self, name)
-            for index, name in enumerate(LED_PROPORTION_TRAITS)
-        }
+        """Return the Multi-Channel shares of the board's channels: led
+        index -> proportion (%)."""
+        names = LED_PROPORTION_TRAITS[: self.led_channel_count]
+
+        return {index: getattr(self, name) for index, name in enumerate(names)}
 
     # ------------------------------------------------------------------ #
     # Multi-Channel mix presets                                            #
@@ -328,6 +396,9 @@ class FluorescenceStatusModel(BaseStatusModel, CapturePhases):
 
     @observe(f"[{','.join(PERSISTED_CONTROL_TRAITS)}]", post_init=True)
     def _push_preferences(self, event):
+        if self.following_board_channels:
+            return
+
         logger.debug(f"Fluorescence Status Model: Saving preferences event: {event}")
         self._self_preference_change = True
         self.preferences.trait_set(**{event.name: event.new})
@@ -356,6 +427,10 @@ for _index, _name in enumerate(LED_PROPORTION_TRAITS):
             LED_PROPORTION_MAX,
             value=LED_PROPORTION_DEFAULT,
             mode="slider",
-            desc=f"share of the intensity driving {LED_WAVELENGTHS[_index]} (%)",
+            desc=f"share of the intensity driving light channel {_index} (%)",
         ),
     )
+
+# Each share row's label: its channel's name on the connected board.
+for _label in LED_PROPORTION_LABEL_TRAITS:
+    FluorescenceStatusModel.add_class_trait(_label, Str())

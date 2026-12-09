@@ -58,7 +58,7 @@ from pluggable_protocol_tree.views.columns.base import BaseColumnView
 from microdrop_utils.dramatiq_pub_sub_helpers import publish_message
 
 # Local imports.
-from ..capture_chain import parse_chain, ticked
+from ..capture_chain import on_board, parse_chain, ticked
 from ..consts import (
     CAMERA_WARMUP_S,
     DEVICE_VIEWER_CAMERA_SCRATCH_KEY,
@@ -296,13 +296,10 @@ class FluorescenceChainHandler(BaseColumnHandler):
         tests."""
         if getattr(ctx.protocol, "preview_mode", False):
             return
-        entries = [
-            e
-            for e in ticked(
-                parse_chain(getattr(row, FLUORESCENCE_CHAIN_COLUMN_ID, None))
-            )
-            if phase_filter(e)
-        ]
+
+        stored = ticked(parse_chain(getattr(row, FLUORESCENCE_CHAIN_COLUMN_ID, None)))
+        entries = on_board([e for e in stored if phase_filter(e)])
+
         if not entries:
             return
 

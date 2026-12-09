@@ -34,6 +34,7 @@ from .consts import (
     SERIAL_WRITE_TIMEOUT_S,
     TELEMETRY,
 )
+from .led_channels import store_board_led_names
 
 # Logger import.
 from logger.logger_service import get_logger
@@ -149,6 +150,8 @@ class FluorescenceSerialProxy:
                 )
                 self.terminate()  # publishes DISCONNECTED → monitor resumes
                 return
+
+            store_board_led_names(identity)
             publish_message(message=json.dumps(identity), topic=BOARD_ID)
             return
         publish_message(message=line, topic=TELEMETRY)
@@ -164,4 +167,6 @@ class FluorescenceSerialProxy:
             self._serial.close()
         except Exception:
             pass
+
+        store_board_led_names()
         publish_message(message=self.port, topic=DISCONNECTED)

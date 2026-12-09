@@ -23,8 +23,10 @@ from fluorescence_controller.consts import (
     FIRMWARE_UPLOAD_FINISHED,
     FIRMWARE_UPLOAD_LOG,
     FIRMWARE_UPLOAD_STARTED,
+    LED_WAVELENGTHS,
 )
 from fluorescence_controller.datamodels import ProtocolFluorescenceSessionData
+from fluorescence_controller.led_channels import led_names_from_identity
 from pluggable_protocol_tree.models.cell_sync import (
     ProtocolTreeRowSelectedMessage,
 )
@@ -93,8 +95,11 @@ class FluorescenceMessageHandler(BaseMessageHandler):
         """Base handler clears the connected flag; also clear the ferried
         port and device id so the firmware-upload dialog shows no
         auto-detected port and a blank board id while disconnected (a value
-        there again only after the next whoami)."""
+        there again only after the next whoami), and drop the board's
+        light-channel choices back to LED_WAVELENGTHS, as the backend just
+        stored them."""
         super()._on_disconnected_triggered(body)
+        self.model.led_names = list(LED_WAVELENGTHS)
         fluorescence_live_state.board_port = ""
         fluorescence_live_state.board_device_id = ""
 
@@ -203,14 +208,18 @@ class FluorescenceMessageHandler(BaseMessageHandler):
 
     def _on_board_id_triggered(self, body):
         """Identity from the connect-time whoami probe -> the Board readout
-        (device_id first, like the heater pane). The exact device_id also
-        goes to live_state so the firmware-upload dialog flashes this board."""
+        (device_id first, like the heater pane) and the light-channel
+        choices (the board's "leds", else LED_WAVELENGTHS). The exact
+        device_id also goes to live_state so the firmware-upload dialog
+        flashes this board."""
         try:
             identity = json.loads(body)
         except Exception:
             logger.error(f"Unparseable board id payload: {body!r}")
             return
+
         self.model.board_id_text = str(
             identity.get("device_id") or identity.get("uid") or "unknown"
         )
+        self.model.led_names = list(led_names_from_identity(identity))
         fluorescence_live_state.board_device_id = str(identity.get("device_id") or "")
