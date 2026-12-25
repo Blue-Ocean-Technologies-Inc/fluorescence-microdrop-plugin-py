@@ -142,9 +142,9 @@ class FluorescenceControlsController(BaseStatusController):
     #: a row selection is loading its values into the panel traits.
     _loading_row = Bool(False)
 
-    #: Turning the light toggle off sends nothing: a burst just turned the LEDs
-    #: off itself.
-    _leds_already_off = Bool(False)
+    #: Turning the light toggle off sends nothing: a starting burst takes the
+    #: LEDs over and turns them off itself.
+    _burst_takes_leds = Bool(False)
 
     #: monotonic() of the last attached-chain push — the reference point
     #: for SELF_EDIT_ECHO_WINDOW_S.
@@ -288,7 +288,7 @@ class FluorescenceControlsController(BaseStatusController):
             return
         if event.new:
             self._publish_lighting()
-        elif not self._leds_already_off:
+        elif not self._burst_takes_leds:
             self._publish(ALL_LEDS_OFF, {})
 
     # ------------------------------------------------------------------ #
@@ -1012,22 +1012,28 @@ class FluorescenceControlsController(BaseStatusController):
 
             GUI.invoke_later(self._burst_finished, failure)
 
-        threading.Thread(target=_run, daemon=True).start()
-
-    def _burst_finished(self, failure):
-        """GUI thread, after a burst: it left every LED off, so the light
-        toggle follows (with the stream off the toggle is only staged and
-        keeps its state; a protocol started meanwhile drives it itself), and a
-        ``failure`` reason is shown."""
-        if self.model.stream_active and not self.model.protocol_running:
-            # No second off request: unordered, it could put out the LED of a
-            # capture started meanwhile.
-            self._leds_already_off = True
+        if self.model.stream_active:
+            # The burst drives the LEDs from here and ends with all of them
+            # off. No off request: unordered, it could put out the burst's
+            # first LED. With the stream off the toggle is only staged and
+            # keeps its state.
+            self._burst_takes_leds = True
 
             try:
                 self.model.light_on = False
             finally:
-                self._leds_already_off = False
+                self._burst_takes_leds = False
+
+        threading.Thread(target=_run, daemon=True).start()
+
+    def _burst_finished(self, failure):
+        """GUI thread, after a burst: it left every LED off, so a light the
+        user turned on meanwhile is lit again (a protocol started meanwhile
+        drives the LEDs itself), and a ``failure`` reason is shown."""
+        light_wanted = self.model.stream_active and self.model.light_on
+
+        if light_wanted and not self.model.protocol_running:
+            self._publish_lighting(exclusive=True)
 
         if failure:
             error(

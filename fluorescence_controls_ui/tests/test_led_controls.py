@@ -526,6 +526,26 @@ def test_the_light_toggle_follows_the_leds_off_after_a_burst(
     assert published == []
 
 
+def test_a_light_turned_on_during_a_burst_is_lit_again_after_it(
+    sync_thread, fake_capture_service, published
+):
+    controller, model = _live_controller()
+    model.chain_rows = [FluorescenceChainRow(label="A", run=True)]
+
+    def turn_the_light_on(entries, **kwargs):
+        assert model.light_on is False
+        model.light_on = True
+        published.clear()
+
+    fluorescence_controls_ui.capture_service.run_burst = turn_the_light_on
+    model.light_on = True
+
+    controller.run_capture()
+
+    assert model.light_on is True
+    assert [topic for topic, _ in published] == [SET_LED]
+
+
 def test_a_burst_with_the_stream_off_keeps_the_staged_light(
     sync_thread, fake_capture_service
 ):
