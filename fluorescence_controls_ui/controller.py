@@ -142,6 +142,10 @@ class FluorescenceControlsController(BaseStatusController):
     #: a row selection is loading its values into the panel traits.
     _loading_row = Bool(False)
 
+    #: Turning the light toggle off sends nothing: a burst just turned the LEDs
+    #: off itself.
+    _leds_already_off = Bool(False)
+
     #: monotonic() of the last attached-chain push — the reference point
     #: for SELF_EDIT_ECHO_WINDOW_S.
     _last_local_push = Any(0.0)
@@ -284,7 +288,7 @@ class FluorescenceControlsController(BaseStatusController):
             return
         if event.new:
             self._publish_lighting()
-        else:
+        elif not self._leds_already_off:
             self._publish(ALL_LEDS_OFF, {})
 
     # ------------------------------------------------------------------ #
@@ -1016,7 +1020,14 @@ class FluorescenceControlsController(BaseStatusController):
         keeps its state; a protocol started meanwhile drives it itself), and a
         ``failure`` reason is shown."""
         if self.model.stream_active and not self.model.protocol_running:
-            self.model.light_on = False
+            # No second off request: unordered, it could put out the LED of a
+            # capture started meanwhile.
+            self._leds_already_off = True
+
+            try:
+                self.model.light_on = False
+            finally:
+                self._leds_already_off = False
 
         if failure:
             error(

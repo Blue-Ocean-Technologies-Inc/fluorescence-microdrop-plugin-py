@@ -516,11 +516,14 @@ def test_the_light_toggle_follows_the_leds_off_after_a_burst(
     controller, model = _live_controller()
     model.light_on = True
     model.chain_rows = [FluorescenceChainRow(label="A", run=True)]
+    published.clear()
 
     controller.run_capture()
 
     assert model.light_on is False
     assert shown_errors == []
+    # The burst sent the off request itself.
+    assert published == []
 
 
 def test_a_burst_with_the_stream_off_keeps_the_staged_light(
