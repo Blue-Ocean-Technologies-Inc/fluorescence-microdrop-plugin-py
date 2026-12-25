@@ -227,7 +227,7 @@ a section away.</p>
       <tr><td class="icons"><i data-glyph="arrow_upward"></i><i data-glyph="arrow_downward"></i></td><td class="lbl">Move the
       selected capture up / down</td><td>Changes the order in which pictures are taken. Rows cannot be dragged.</td></tr>
       <tr><td class="icons"><i data-glyph="photo_camera"></i></td><td class="lbl">Capture the selected row now (ticked or
-      not)</td><td>Takes one picture. Greyed while the light board is disconnected or a protocol runs.</td></tr>
+      not)</td><td>Takes one picture. Greyed while the light board is disconnected, a protocol runs or another capture is being taken.</td></tr>
       <tr><td class="icons"><i data-glyph="play_circle"></i></td><td class="lbl">Run the ticked captures now</td><td>Takes every
       row whose Run icon is on, from top to bottom. Greyed in the same cases.</td></tr>
     </tbody>
@@ -286,8 +286,9 @@ talk to the light board.</p>
   <p>Your wish to have the chosen LED on. The button needs a connected light board.</p>
   <div data-what><p>With the stream on, the LED follows the button at once. With the stream off, <em>Light On</em> only waits, and
   MicroDrop says <em>The lighting change will apply when you start the stream.</em></p>
-  <p>A manual capture turns every LED off at the end. If the stream is on, the button then goes back to
-  <span class="ui">Light Off</span>. Click it to switch the light on again.</p></div>
+  <p>A manual capture switches the LEDs itself and leaves them all off. If the stream is on, the button goes back to
+  <span class="ui">Light Off</span> when the capture starts. Click it to switch the light on again. Changes to the light during a
+  capture wait until it has ended.</p></div>
   <div data-when><p>To look at the live picture while you choose settings. You do not need it for captures: they switch the light
   by themselves.</p></div>
   <div data-typical><p>Off every time MicroDrop starts, whatever it was before.</p></div>
