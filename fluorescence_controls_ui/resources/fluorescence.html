@@ -859,7 +859,9 @@ talk to the light board.</p>
   <h3>Light On / Light Off <span class="where">Control</span></h3>
   <p>Your wish to have the chosen LED on. The button needs a connected light board.</p>
   <dl class="facts"><dt>What it is</dt><dd><p>With the stream on, the LED follows the button at once. With the stream off, <em>Light On</em> only waits, and
-  MicroDrop says <em>The lighting change will apply when you start the stream.</em></p></dd>
+  MicroDrop says <em>The lighting change will apply when you start the stream.</em></p>
+  <p>A manual capture turns every LED off at the end. If the stream is on, the button then goes back to
+  <span class="ui">Light Off</span>. Click it to switch the light on again.</p></dd>
   <dt>When to use it</dt><dd><p>To look at the live picture while you choose settings. You do not need it for captures: they switch the light
   by themselves.</p></dd>
   <dt>Typical value</dt><dd><p>Off every time MicroDrop starts, whatever it was before.</p></dd>
@@ -870,8 +872,8 @@ talk to the light board.</p>
   <p>The master switch between the pane and the light board. It is not the camera picture.</p>
   <dl class="facts"><dt>What it is</dt><dd><p>While it is on, a change to wavelength, intensity, mix or frequency reaches a lit LED straight away. While it
   is off, changes wait in the pane.</p>
-  <p>Starting the stream sends the frequency, and then the light if <span class="ui">Light On</span> is set. Stopping it turns
-  every LED off and sets the light button back to <span class="ui">Light Off</span>.</p></dd>
+  <p>If <span class="ui">Light On</span> is set, starting the stream lights the LED at the Intensity and Frequency shown in the
+  pane. If not, it sends only the frequency. Stopping the stream turns every LED off and sets the light button back to <span class="ui">Light Off</span>.</p></dd>
   <dt>When to use it</dt><dd><p>Switch it on to work with the light live. Switch it off to be sure the pane leaves the board dark. Captures and
   protocol runs do not need it.</p></dd>
   <dt>Typical value</dt><dd><p>Off every time MicroDrop starts.</p></dd>
@@ -891,7 +893,8 @@ talk to the light board.</p>
     </div>
     <p class="status" aria-live="polite"></p>
     <figcaption><strong>Try:</strong> click Light first, then Stream, then Stream again. <strong>Notice:</strong> the LED stays
-    dark until the stream starts, and stopping the stream also resets the light button. The glow is only a picture of the
+    dark until the stream starts, and stopping the stream also resets the light button. A manual
+    capture resets it too, if the stream is on. The glow is only a picture of the
     intensity setting, not a measured brightness.</figcaption>
   </figure>
 </article>
@@ -1221,8 +1224,8 @@ selected, you are preparing the next one.</p>
     <tr><td>Change a setting while several steps are selected</td><td>All selected steps get the chain you see.</td></tr>
     <tr><td>Click a row while light and stream are on</td><td>The LED switches to that row's settings.</td></tr>
     <tr><td>Take a manual capture with the stream off</td><td>It works. The light comes on for the picture and goes off again.</td></tr>
-    <tr><td>Take a manual capture with the light on</td><td>The LEDs are dark afterwards, although the button may still read
-    <span class="ui">Light On</span>. Click it off and on again.</td></tr>
+    <tr><td>Take a manual capture with light and stream on</td><td>The LEDs go off afterwards, and the button goes back to
+    <span class="ui">Light Off</span>. Click it to switch the light on again.</td></tr>
     <tr><td>Stop the stream</td><td>All LEDs go off and the button goes back to <span class="ui">Light Off</span>.</td></tr>
     <tr><td>Park every capture of a step</td><td>The step takes no picture and its Capture cell is free again.</td></tr>
     <tr><td>Change Gamma, Contrast or Brightness</td><td>Only the live picture changes. Saved files do not.</td></tr>
@@ -1420,6 +1423,9 @@ supports once it runs.</p>
       click the light bulb or use <span class="ui">Search Connection</span>.</td></tr>
       <tr><td><strong>Stream is off</strong>: <em>The lighting change will apply when you start the stream.</em></td><td>You switched
       the light on while the stream was off.</td><td>Click <span class="ui">Stream Off</span> to start the stream.</td></tr>
+      <tr><td><strong>Capture Failed</strong>: <em>The capture stopped before it finished: …</em></td><td>A manual capture had a problem.
+      The message gives the reason. Pictures saved before that are kept.</td><td>Look the reason up in
+      <a href="#trouble-log">the next table</a>.</td></tr>
       <tr><td>No <span class="ui">ASI:</span> entry in the Camera list</td><td>The camera is not plugged in, its driver is missing, or
       the SDK folder is wrong.</td><td>Install the <a href="#camera-driver">driver</a>, reconnect the camera and click
       <span class="tbtn tbtn-inline" role="img" aria-label="Refresh Camera List"><svg class="ic" aria-hidden="true"><use href="#ic-flip_camera_ios"/></svg></span>. Check the
@@ -1428,8 +1434,8 @@ supports once it runs.</p>
       is simply dark.</td><td>Tick it. Then switch the light on or raise the exposure.</td></tr>
       <tr><td>The camera switches itself off</td><td>The camera reported an error, or was unplugged. The reason is in the log.</td><td>Look
       it up in <a href="#trouble-log">the next table</a>.</td></tr>
-      <tr><td>Light On, but the LED is dark</td><td>The stream is off, Intensity is 0, all mix shares are 0, or a manual capture has just
-      switched the LEDs off.</td><td>Check these, then click the light off and on.</td></tr>
+      <tr><td>Light On, but the LED is dark</td><td>The stream is off, Intensity is 0, or all mix shares are 0.</td><td>Check
+      these three in turn.</td></tr>
       <tr><td><strong>Protocol error</strong>: <em>…could not show the ASI camera (no ASI camera is connected). The protocol was
       stopped.</em></td><td>A run needs the ASI camera, even when no step has a capture.</td><td>Connect the camera. To run without it, unload
       the Fluorescence UI group in <span class="ui">Tools ▸ Manage Plugins…</span>.</td></tr>
@@ -1450,11 +1456,12 @@ supports once it runs.</p>
 </article>
 
 <article class="term" id="trouble-log">
-  <h3>You clicked capture and no picture appeared <span class="where">log only</span></h3>
-  <p>A manual capture that fails shows no window. Its reason is in the log, after <em>Capture burst failed:</em>.</p>
+  <h3>You clicked capture and no picture appeared <span class="where">Capture Failed window and the log</span></h3>
+  <p>A manual capture that fails opens a window called <span class="ui">Capture Failed</span> with the reason. The log has the same
+  reason after <em>Capture burst failed:</em>. The messages marked “log only” do not open a window.</p>
   <div class="table-wrap">
   <table class="small">
-    <thead><tr><th>Log message</th><th>Why</th><th>What to do</th></tr></thead>
+    <thead><tr><th>Message</th><th>Why</th><th>What to do</th></tr></thead>
     <tbody>
       <tr><td>(no message, nothing happens)</td><td>No row is selected, or every row is parked.</td><td>Select a row, or click its Run
       icon.</td></tr>
@@ -1464,11 +1471,11 @@ supports once it runs.</p>
       cable and search again.</td></tr>
       <tr><td><em>No new frame for … within …s</em></td><td>The camera delivered no picture in time.</td><td>Switch the camera off and on in
       the Device Viewer. Check its cable.</td></tr>
-      <tr><td><em>Capture … skipped: the light board has no … channel (available: …)</em></td><td>The capture was made for a board with other
+      <tr><td><em>Capture … skipped: the light board has no … channel (available: …)</em> (log only)</td><td>The capture was made for a board with other
       channels. This can also happen in a run; the run goes on.</td><td>Select the row and pick a wavelength this board has.</td></tr>
-      <tr><td><em>ASI camera initialization error: …</em></td><td>The camera could not be started.</td><td>Check the driver, reconnect the camera,
+      <tr><td><em>ASI camera initialization error: …</em> (log only)</td><td>The camera could not be started.</td><td>Check the driver, reconnect the camera,
       and close other programs that may use it.</td></tr>
-      <tr><td><em>ASI camera stopped providing frames</em> or <em>Camera disconnected!</em></td><td>The connection to the camera was
+      <tr><td><em>ASI camera stopped providing frames</em> or <em>Camera disconnected!</em> (log only)</td><td>The connection to the camera was
       lost.</td><td>Reconnect it, refresh the camera list and switch it on.</td></tr>
     </tbody>
   </table>
@@ -2571,8 +2578,13 @@ Tutorial.demo("gate", function (figure, T) {
     busy = null;
     duty = 0;
     send("All LEDs off (capture done)");
-    say(light ? "Picture saved. The LED is dark now, although the button still reads Light On. Click it off and on." :
-      "Picture saved, and the LED is off again. The capture did not need Light or Stream.", light ? "bad" : "good");
+    if (light && stream) {
+      light = false;
+      say("Picture saved. The LED is off and the button is back to Light Off. Click it to switch the light on again.", "good");
+    } else {
+      say("Picture saved, and the LED is off again. " +
+        (light ? "Light On still waits for the stream." : "The capture did not need Light or Stream."), "good");
+    }
     draw();
   }
 
@@ -2600,7 +2612,7 @@ Tutorial.demo("gate", function (figure, T) {
         say(light ? "Stream is off: The lighting change will apply when you start the stream." : "The waiting light was cancelled.", light ? "bad" : "");
       } else if (light) {
         duty = intensity();
-        send("LED at " + duty + " %");
+        send("LED at " + duty + " %, 40000 Hz");
         say("The LED came on at once.", "good");
       } else {
         duty = 0;
@@ -2610,9 +2622,9 @@ Tutorial.demo("gate", function (figure, T) {
     } else if (act === "stream") {
       stream = !stream;
       if (stream) {
-        send("Frequency 40000 Hz");
-        if (light) { duty = intensity(); send("LED at " + duty + " %"); }
-        say(light ? "The stream sent the frequency, then the waiting light." : "The board is listening. Now switch the light on.", "good");
+        if (light) { duty = intensity(); }
+        send(light ? "LED at " + duty + " %, 40000 Hz" : "Frequency 40000 Hz");
+        say(light ? "The stream started and the waiting light came on." : "The board is listening. Now switch the light on.", "good");
       } else {
         light = false;
         duty = 0;
@@ -2621,7 +2633,7 @@ Tutorial.demo("gate", function (figure, T) {
       }
     } else if (act === "capture") {
       duty = intensity();
-      send("LED at " + duty + " % for a capture");
+      send("LED at " + duty + " %, 40000 Hz, for a capture");
       say("Light on, wait 0.2 s, take the picture…");
       if (T.reduceMotion) { finishCapture(); return; }
       busy = setTimeout(finishCapture, 1200);
