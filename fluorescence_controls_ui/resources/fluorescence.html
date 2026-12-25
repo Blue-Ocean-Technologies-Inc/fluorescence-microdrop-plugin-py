@@ -953,8 +953,8 @@ selected, you are preparing the next one.</p>
   <strong>Intensity × share / 100</strong>, rounded to a whole percent. A share of 0 keeps that LED off.</p></dd>
   <dt>When to use it</dt><dd><p>To excite two dyes in one picture, or to mix a light for ordinary pictures. For separate pictures per colour, use
   separate chain rows instead.</p></dd>
-  <dt>How to read it</dt><dd><p>Shares do not have to add up to 100. The board has no limit on the total, so the mix is applied exactly as
-  set.</p></dd>
+  <dt>How to read it</dt><dd><p>Shares do not have to add up to 100. MicroDrop does not limit the total, so the mix is applied as you set
+  it.</p></dd>
   <dt>Typical value</dt><dd><p>All shares start at 0, so a new mix is dark until you raise one.</p></dd>
   </dl><figure class="demo" data-demo="mix" data-title="Multi-Channel Mix" aria-label="Simulation of the multi-channel LED mix">
     <div class="controls">
@@ -1119,7 +1119,8 @@ selected, you are preparing the next one.</p>
   <table class="small">
     <thead><tr><th>Choice</th><th>What happens</th></tr></thead>
     <tbody>
-      <tr><td><span class="ui">Append</span></td><td>Your captures are added after those the step already has.</td></tr>
+      <tr><td><span class="ui">Append</span></td><td>Your captures are added after those the step already has. With several steps selected, see the
+      warning below.</td></tr>
       <tr><td><span class="ui">Replace</span></td><td>Your captures take the place of the step's own.</td></tr>
       <tr><td><span class="ui">New step</span></td><td>A new step called <em>Step (capture chain)</em> is made with your captures: after
       the selected step, or inside the selected group. The pane then goes empty. Click the new step to see its chain.</td></tr>
@@ -1130,8 +1131,9 @@ selected, you are preparing the next one.</p>
   </table>
   </div>
   <p>A group cannot hold captures itself, so it offers only <span class="ui">New step</span> and
-  <span class="ui">Discard</span>. With several steps selected, Append and Replace write the same chain to all of them. The dialog
-  does not appear during a protocol run.</p>
+  <span class="ui">Discard</span>. The dialog does not appear during a protocol run.</p>
+  <div class="callout warn"><p><strong>Several steps selected?</strong> Append adds your captures to the chain of the current step.
+  That chain then <strong>replaces the chains of all the other selected steps</strong>. Replace also writes to all of them.</p></div>
 </article>
 </section>
 
@@ -1187,17 +1189,19 @@ selected, you are preparing the next one.</p>
 
 <article class="term" id="capture-lock">
   <h3>The locked Capture cell <span class="where">protocol tree</span></h3>
-  <p>A step with at least one ticked capture cannot also take an ordinary screen capture.</p>
+  <p>When a step has a ticked fluorescence capture, you cannot change its ordinary <span class="ui">Capture</span> cell.</p>
   <dl class="facts"><dt>What it is</dt><dd><p>The step's <span class="ui">Capture</span> cell is locked. The reason reads, for example, <em>Fluorescence chain
-  (2 captures) owns this step's imaging</em>. If Capture was on, MicroDrop tells you once per session in a dialog called
-  <span class="ui">Capture Disabled</span>.</p></dd>
+  (2 captures) owns this step's imaging</em>. If Capture was on, MicroDrop opens a dialog called
+  <span class="ui">Capture Disabled</span>, once per session.</p>
+  <p><strong>The lock does not switch Capture off.</strong> If it was on, the step still takes the ordinary picture too. If you do
+  not want that, untick Capture before you add fluorescence captures.</p></dd>
   <dt>When to use it</dt><dd><p>To unlock it, park or delete all captures of that step.</p></dd>
 </dl></article>
 
 <article class="term" id="run-sequence">
   <h3>What a run does with the camera and light <span class="where">during a run</span></h3>
-  <p>With the Fluorescence column in the protocol, every run except a preview does this, <strong>even if no step has a
-  capture</strong>.</p>
+  <p>MicroDrop does this when at least one step in the run has a fluorescence capture, <strong>even a parked one</strong>. A run
+  without any skips it and needs no camera.</p>
   <ol>
     <li>It chooses the first ASI camera in the Device Viewer and switches it on. It waits up to 10 seconds for an answer.</li>
     <li>It turns on <span class="ui">Device View Camera Feed</span> if it was off, and waits 2 seconds for the camera to warm
@@ -1227,8 +1231,11 @@ selected, you are preparing the next one.</p>
     <tr><td>Take a manual capture with light and stream on</td><td>The LEDs go off afterwards, and the button goes back to
     <span class="ui">Light Off</span>. Click it to switch the light on again.</td></tr>
     <tr><td>Stop the stream</td><td>All LEDs go off and the button goes back to <span class="ui">Light Off</span>.</td></tr>
-    <tr><td>Park every capture of a step</td><td>The step takes no picture and its Capture cell is free again.</td></tr>
+    <tr><td>Park every capture of a step</td><td>The step takes no fluorescence picture. Its Capture cell is free again; if it is ticked, the ordinary
+    picture is still taken.</td></tr>
     <tr><td>Change Gamma, Contrast or Brightness</td><td>Only the live picture changes. Saved files do not.</td></tr>
+    <tr><td>Close MicroDrop, or unplug the light board, with the light on</td><td>MicroDrop <strong>does not switch the LEDs
+    off</strong>. They can stay on. Stop the stream first.</td></tr>
     <tr><td>Close MicroDrop with a free-mode chain</td><td>The chain is lost.</td></tr>
   </tbody>
 </table>
@@ -1383,8 +1390,10 @@ supports once it runs.</p>
   <span class="tbtn tbtn-inline" role="img" aria-label="Select a firmware .zip bundle"><svg class="ic" aria-hidden="true"><use href="#ic-archive"/></svg></span> to pick a .zip. Leave
   <span class="ui">Auto-detect port</span> on, click <span class="ui">Upload</span> and watch the log until it says
   <em>Upload finished successfully.</em></p></dd>
-  </dl><div class="callout warn"><p>The board's storage is wiped before the upload unless <span class="ui">Skip format</span> is on. The
-  board's own settings file is kept, unless you switch on <span class="ui">Upload config.json</span>.</p></div>
+  </dl><div class="callout warn"><p>The board's storage is wiped before the upload unless <span class="ui">Skip format</span> is on. MicroDrop
+  copies the board's settings file first and puts it back afterwards, unless you switch on
+  <span class="ui">Upload config.json</span>. If the upload fails, read the log: the settings file may be missing from the
+  board.</p></div>
   <div class="table-wrap">
   <table class="small icons-table">
     <thead><tr><th>Control</th><th>What it does</th><th>Starts at</th></tr></thead>
@@ -1394,8 +1403,9 @@ supports once it runs.</p>
       <span class="ui">Port</span>.</td><td>On</td></tr>
       <tr><td><span class="tbtn tbtn-inline" role="img" aria-label="Re-scan serial ports"><svg class="ic" aria-hidden="true"><use href="#ic-refresh"/></svg></span></td><td>Re-scan serial
       ports.</td><td></td></tr>
-      <tr><td><span class="ui">Device ID</span></td><td>The connected board's own number, read from the board. Only that board is
-      changed.</td><td>Read only</td></tr>
+      <tr><td><span class="ui">Device ID</span></td><td>The connected board's own number, read from the board. With Auto-detect port on, only that
+      board is changed. With it off, the board on the chosen <span class="ui">Port</span> is changed, so check the port
+      first.</td><td>Read only</td></tr>
       <tr><td><span class="ui">Upload config.json</span></td><td>Also overwrites the board's settings file.</td><td>Off</td></tr>
       <tr><td><span class="ui">Skip format</span></td><td>Does not wipe the board's storage first.</td><td>Off</td></tr>
       <tr><td><span class="ui">Reset after upload</span></td><td>Restarts the board at the end.</td><td>On</td></tr>
@@ -1437,15 +1447,18 @@ supports once it runs.</p>
       <tr><td>Light On, but the LED is dark</td><td>The stream is off, Intensity is 0, or all mix shares are 0.</td><td>Check
       these three in turn.</td></tr>
       <tr><td><strong>Protocol error</strong>: <em>…could not show the ASI camera (no ASI camera is connected). The protocol was
-      stopped.</em></td><td>A run needs the ASI camera, even when no step has a capture.</td><td>Connect the camera. To run without it, unload
-      the Fluorescence UI group in <span class="ui">Tools ▸ Manage Plugins…</span>.</td></tr>
+      stopped.</em></td><td>At least one step has a fluorescence capture, so the run needs the ASI camera. Parked captures count
+      too.</td><td>Connect the camera. To run without it, delete the fluorescence captures of all steps. Save a copy of the
+      protocol first.</td></tr>
       <tr><td>The same message with <em>no reply within 10 s</em></td><td>The Device Viewer did not answer in time.</td><td>Choose the ASI
       camera there by hand and check that it shows a picture. Then run again.</td></tr>
       <tr><td><strong>Protocol error</strong> that names the Fluorescence column and says it timed out</td><td>The light board did not confirm
       the light within 5 seconds, or no picture arrived.</td><td>Check the light bulb and the live picture. The wait for the light board can be
-      raised under Column Ack Wait Times in <span class="ui">Edit ▸ Preferences ▸ Protocol Settings</span>.</td></tr>
-      <tr><td><strong>Capture Disabled</strong></td><td>The step has fluorescence captures, so its ordinary Capture is off.</td><td>Nothing to
-      fix. See <a href="#capture-lock">The locked Capture cell</a>.</td></tr>
+      raised under Column Ack Wait Times in <span class="ui">Edit ▸ Preferences ▸ Protocol Settings</span>. Do not set it to 0: the
+      capture then fails at once.</td></tr>
+      <tr><td><strong>Capture Disabled</strong></td><td>The step has fluorescence captures, so its ordinary Capture cell is locked. It is still
+      ticked, so the ordinary picture is taken too.</td><td>To stop the ordinary picture, park the fluorescence captures, untick Capture, then
+      tick them again. See <a href="#capture-lock">The locked Capture cell</a>.</td></tr>
       <tr><td><strong>Cannot upload</strong>: <em>Fix the following before uploading:</em></td><td>The firmware folder, zip or file was not
       found, or no port is chosen.</td><td>Correct the listed items and click Upload again.</td></tr>
       <tr><td><em>Upload FAILED (see the log above).</em></td><td>The upload stopped before the end.</td><td>Read the log in that window,
@@ -1510,7 +1523,7 @@ supports once it runs.</p>
   row, add the new row first.</li>
   <li><strong>Several selected steps all change</strong>, and their old chains are replaced.</li>
   <li><strong>Free-mode chains are not saved.</strong> Attach them to a step and save the protocol.</li>
-  <li><strong>Every run needs the ASI camera</strong> while the Fluorescence column is in the protocol.</li>
+  <li><strong>A run needs the ASI camera</strong> as soon as one step has a fluorescence capture, even a parked one.</li>
   <li><strong>Auto makes pictures hard to compare.</strong> Use fixed exposure and gain for measurements.</li>
   <li><strong>Saturated pixels cannot be repaired later.</strong> The lost brightness is not in the raw file either.</li>
   <li><strong>The mix has no total limit.</strong> All LEDs at 100 % is accepted as you set it.</li>
@@ -2947,7 +2960,7 @@ Tutorial.demo("chain", function (figure, T) {
     play([{ log: "Step 2 begins" }].concat(burst(STEP + "_start_" + ID, first), [{ log: "The step moves its droplets" }],
       burst(STEP + "_end_" + ID, last), [{ log: "Step 2 is done" }]),
       total ? '<span class="good">' + total + (total === 1 ? " picture" : " pictures") + " taken: " + first.length + " at Start, " + last.length + " at End.</span>" :
-        '<span class="bad">No ticked capture, so the step took no picture.</span>');
+        '<span class="bad">No ticked capture, so the step took no fluorescence picture.</span>');
   }
 
   function runManual() {
