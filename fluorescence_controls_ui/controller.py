@@ -1013,8 +1013,9 @@ class FluorescenceControlsController(BaseStatusController):
     def _burst_finished(self, failure):
         """GUI thread, after a burst: it left every LED off, so the light
         toggle follows (with the stream off the toggle is only staged and
-        keeps its state), and a ``failure`` reason is shown."""
-        if self.model.stream_active:
+        keeps its state; a protocol started meanwhile drives it itself), and a
+        ``failure`` reason is shown."""
+        if self.model.stream_active and not self.model.protocol_running:
             self.model.light_on = False
 
         if failure:
