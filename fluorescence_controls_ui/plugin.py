@@ -19,6 +19,11 @@ from traits.api import List, observe
 from device_viewer.consts import CAMERA_SOURCES
 from fluorescence_controller.consts import FLUORESCENCE_HWID, START_DEVICE_MONITORING
 from template_status_and_controls.base_plugin import BaseStatusPlugin
+from user_help_plugin.consts import (
+    TUTORIAL_ORDER_HARDWARE,
+    TUTORIALS,
+    TutorialEntry,
+)
 
 # Microdrop utils imports.
 from microdrop_utils.dramatiq_pub_sub_helpers import publish_message
@@ -27,7 +32,13 @@ from microdrop_utils.hardware_device_monitoring_helpers import (
 )
 
 # Local imports.
-from .consts import ACTOR_TOPIC_DICT, ASI_DRIVER_URL, PKG, PKG_name
+from .consts import (
+    ACTOR_TOPIC_DICT,
+    ASI_DRIVER_URL,
+    FLUORESCENCE_TUTORIAL_HTML_PATH,
+    PKG,
+    PKG_name,
+)
 
 # Logger import.
 from logger.logger_service import get_logger
@@ -69,6 +80,18 @@ class FluorescenceControlsUiPlugin(BaseStatusPlugin):
         from .cameras.provider import AsiCameraSourceProvider
 
         return [AsiCameraSourceProvider]
+
+    # Help > Tutorials entry for the page in this package's resources.
+    tutorials = List(contributes_to=TUTORIALS)
+
+    def _tutorials_default(self):
+        return [
+            TutorialEntry(
+                title="Fluorescence Tutorial",
+                path=FLUORESCENCE_TUTORIAL_HTML_PATH,
+                order=TUTORIAL_ORDER_HARDWARE + 40,
+            )
+        ]
 
     def _get_dock_pane_class(self):
         from .dock_pane import FluorescenceStatusDockPane

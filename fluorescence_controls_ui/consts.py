@@ -8,6 +8,9 @@
 #
 # Thanks for using Microdrop open source!
 
+# Standard library imports.
+from pathlib import Path
+
 # Microdrop package imports.
 from device_viewer.consts import (
     DEVICE_VIEWER_CAMERA_SOURCE_SELECTED,
@@ -40,6 +43,12 @@ from microdrop_style.colors import ERROR_COLOR, GREY, SUCCESS_COLOR
 PKG = ".".join(__name__.split(".")[:-1])
 PKG_name = PKG.title().replace("_", " ").replace("Ui", "UI")
 listener_name = f"{PKG}_listener"
+
+# Built tutorial page, listed under Help > Tutorials. Edit the .src.html next
+# to it and rebuild with MicroDrop's examples/tutorials/build_tutorial.py.
+FLUORESCENCE_TUTORIAL_HTML_PATH = (
+    Path(__file__).parent / "resources" / "fluorescence.html"
+)
 
 # Main listener subscribes to all fluorescence signals
 # (connected/disconnected/searching, telemetry), the run state (a running

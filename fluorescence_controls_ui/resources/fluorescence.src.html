@@ -1,0 +1,1502 @@
+<!--
+  (C) Copyright 2026-2026 Blue Ocean Technologies, Inc., Toronto, ON
+  All rights reserved.
+
+  This software is provided without warranty under the terms of the AGPL-3.0
+  license included in LICENSE and may be redistributed only under the
+  conditions described in the aforementioned license. The license is also
+  available online at https://www.gnu.org/licenses/agpl-3.0.txt
+
+  Thanks for using Microdrop open source!
+-->
+<title>Fluorescence Tutorial</title>
+<nav data-contents></nav>
+
+<style>
+/* A camera picture is dark in either theme: black background, white when full. */
+:root { --fl-dark: #000000; --fl-glow: #3ccf6a; --fl-full: #ffffff; }
+.table-wrap { overflow-x: auto; }
+table.small td { overflow-wrap: anywhere; }
+.pane-map { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; margin: 12px 0; }
+.pane-map svg { display: block; width: 100%; height: auto; }
+.pane-map ol { margin: 0; padding-left: 1.6em; }
+.pane-map li { margin: 5px 0; }
+@media (max-width: 700px) { .pane-map { grid-template-columns: minmax(0, 1fr); } }
+.fl-btn[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--bg); font-weight: 600; }
+.fl-btn:disabled { opacity: .5; cursor: default; }
+.controls input[type="text"] { font: inherit; font-size: .85rem; width: 8em; padding: 3px 8px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.fl-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 700px) { .fl-two { grid-template-columns: minmax(0, 1fr); } }
+ol.fl-log { margin: 6px 0 0; padding-left: 1.6em; font-size: .88rem; }
+ol.fl-log li { margin: 2px 0; }
+ol.fl-log li.now { font-weight: 600; color: var(--accent); }
+.fl-shares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.fl-shares label { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) 2.6em; gap: 6px; align-items: center; font-size: .86rem; }
+.fl-shares input { width: 100%; min-width: 0; accent-color: var(--accent); }
+.fl-shares output { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+@media (max-width: 700px) { .fl-shares { grid-template-columns: minmax(0, 1fr); } }
+table.fl-chain tr.sel td { background: var(--accent-soft); }
+table.fl-chain button { font: inherit; font-size: .85rem; border: 1px solid transparent; background: none; color: var(--ink);
+  cursor: pointer; padding: 2px 6px; border-radius: 4px; text-align: left; overflow-wrap: anywhere; }
+table.fl-chain button:hover { border-color: var(--line); }
+table.fl-chain svg.ic { width: 20px; height: 20px; }
+pre.fl-files { font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size: .78rem; line-height: 1.5;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 6px 0; white-space: pre-wrap;
+  overflow-wrap: anywhere; }
+.fl-label { font-weight: 700; font-size: .85rem; color: var(--muted); margin: 6px 0 2px; }
+</style>
+
+<header data-hero>
+  <h1>Fluorescence</h1>
+  <p>The fluorescence plugin drives a USB <strong>light board</strong> (a set of coloured LEDs) and a <strong>ZWO ASI
+  camera</strong>. It lights your droplets in one colour, takes a picture, and saves it. You can do that by hand, or let
+  a protocol do it at every step.</p>
+  <p>You need this page when you want to see or measure something that glows, such as a dye or a labelled sample, or when
+  you want well-controlled pictures at fixed moments of a protocol. The figures let you try the controls without any
+  hardware.</p>
+</header>
+
+<!-- ============================================================ -->
+<section data-part id="overview">
+<h2>Overview: what fluorescence imaging is</h2>
+<p class="intro">A short idea first, then where to find things.</p>
+<p>A <strong>fluorescent</strong> dye takes in light of one colour and gives back light of another, longer-wavelength colour.
+Blue light, for example, can make a green dye glow. To picture it you need two things at the right moment: the LED colour that
+excites the dye, and a camera that collects light for long enough to see a faint glow.</p>
+<p>In MicroDrop, one picture with all its settings is called a <strong>capture</strong>. A list of captures is a
+<strong>capture chain</strong>: for example one picture in blue light, then one in green. Captures in a chain run one after
+the other, each with its own light and camera settings.</p>
+<ul class="uses">
+  <li><strong>The controls pane</strong>, named <span class="ui">Fluorescence Controls UI Dock Pane</span> in the
+  <span class="ui">View</span> menu. It holds the light, the camera settings and the capture chain.</li>
+  <li><strong>Advanced Fluorescence Camera Controls</strong>, a second pane for camera details you set once. See
+  <a href="#part-advanced">Advanced camera controls</a>.</li>
+  <li><strong>The status bar</strong>: a light bulb <i data-glyph="ICON_EMOJI_OBJECTS" data-inline
+  data-label="Fluorescence status"></i>. Grey means the light board is disconnected, green means connected.</li>
+  <li><strong>The Device Viewer</strong> shows the live camera picture under the electrodes.</li>
+  <li><strong>The protocol tree</strong> has a <span class="ui">Fluorescence</span> column. It shows how many captures each
+  step takes.</li>
+  <li><strong>Tools ▸ Peripherals ▸ Fluorescence</strong>: <span class="ui">Search Connection</span> and
+  <span class="ui">Upload Firmware...</span>.</li>
+</ul>
+<div class="callout">
+  <p><strong>Two separate devices.</strong> The light board and the camera connect on their own. A green light bulb says
+  nothing about the camera, and a live picture says nothing about the light board. A capture needs both.</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="walkthrough">
+<h2>Quick walkthrough</h2>
+<p class="intro">From nothing to a saved picture, and then to a protocol that takes it for you.</p>
+<ol class="steps">
+  <li class="step">
+    <figure class="step-panel"><svg viewBox="0 0 300 150" role="img" aria-label="The green light bulb in the status bar and the Status section reading Active"><rect x="0.5" y="0.5" width="299" height="149" rx="6" fill="var(--surface)" stroke="var(--line)"/><text x="14" y="28" style="font-size:12px;fill:var(--ink);font-weight:600">Status</text><rect x="12" y="36" width="276" height="56" rx="4" fill="var(--surface-2)" stroke="var(--line)"/><text x="22" y="56" style="font-size:12px">Connection:</text><text x="104" y="56" style="font-size:12px;fill:var(--ink);font-weight:600">Active</text><text x="22" y="78" style="font-size:12px">Board:</text><text x="104" y="78" style="font-size:12px;fill:var(--ink)">board name</text><rect x="12" y="108" width="276" height="28" rx="4" fill="var(--surface-2)" stroke="var(--line)"/><text x="22" y="127" style="font-size:12px">Status bar</text><use href="#ic-emoji_objects" x="92" y="112" width="20" height="20" style="fill:var(--ok)"/></svg></figure>
+    <div class="step-text"><h4><span class="step-n">1</span>Connect the light board and the camera</h4>
+    <p>On Windows the camera needs a driver first: <span class="ui">Help ▸ Install Fluorescence Camera Driver
+    (Windows)...</span> opens the ZWO download page. Install it, then reconnect the camera.</p>
+    <p>Plug in the light board. If the light bulb in the status bar stays grey, click it to search. In the pane,
+    <span class="ui">Connection</span> changes from Inactive to <strong>Active</strong>.</p></div>
+  </li>
+  <li class="step">
+    <figure class="step-panel"><svg viewBox="0 0 300 150" role="img" aria-label="The camera list in the Device Viewer with an ASI camera selected, the camera button and the refresh button"><rect x="0.5" y="0.5" width="299" height="149" rx="6" fill="var(--surface)" stroke="var(--line)"/><text x="14" y="26" style="font-size:12px;fill:var(--ink);font-weight:600">Camera Controls</text><text x="14" y="58" style="font-size:12px">Camera:</text><rect x="70" y="42" width="212" height="24" rx="4" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.5"/><text x="80" y="58" style="font-size:12px;fill:var(--ink)">ASI: camera name</text><rect x="70" y="84" width="40" height="40" rx="4" fill="var(--icon-on)"/><use href="#ic-videocam" x="78" y="92" width="24" height="24" style="fill:var(--surface)"/><rect x="120" y="84" width="40" height="40" rx="4" fill="var(--surface-2)" stroke="var(--line)"/><use href="#ic-flip_camera_ios" x="128" y="92" width="24" height="24" style="fill:var(--ink)"/><text x="70" y="140" style="font-size:12px">On</text><text x="120" y="140" style="font-size:12px">Refresh</text></svg></figure>
+    <div class="step-text"><h4><span class="step-n">2</span>Choose the ASI camera in the Device Viewer</h4>
+    <p>In the Device Viewer's Camera Controls, pick the entry that starts with <span class="ui">ASI:</span> in the
+    <span class="ui">Camera</span> list. Click <i data-glyph="videocam_off" data-inline data-label="Camera Off"></i> to switch
+    the camera on. Not in the list? Click <i data-glyph="flip_camera_ios" data-inline data-label="Refresh Camera List"></i>.</p>
+    <p>Keep <span class="ui">Device View Camera Feed</span> ticked in the fluorescence pane so the live picture shows.</p></div>
+  </li>
+  <li class="step">
+    <figure class="step-panel"><svg viewBox="0 0 300 150" role="img" aria-label="The Control section with Light On and Stream On, and the wavelength and intensity settings"><rect x="0.5" y="0.5" width="299" height="149" rx="6" fill="var(--surface)" stroke="var(--line)"/><text x="14" y="26" style="font-size:12px;fill:var(--ink);font-weight:600">Control</text><rect x="14" y="36" width="130" height="28" rx="4" fill="var(--ok)"/><text x="79" y="54" text-anchor="middle" style="font-size:12px;fill:var(--bg);font-weight:600">Light On</text><rect x="154" y="36" width="130" height="28" rx="4" fill="var(--ok)"/><text x="219" y="54" text-anchor="middle" style="font-size:12px;fill:var(--bg);font-weight:600">Stream On</text><text x="14" y="96" style="font-size:12px">Wavelength</text><rect x="106" y="80" width="178" height="22" rx="3" fill="var(--surface-2)" stroke="var(--line)"/><text x="114" y="96" style="font-size:12px;fill:var(--ink)">Blue (460 nm)</text><text x="14" y="128" style="font-size:12px">Intensity (%)</text><path d="M106 124H254" stroke="var(--line)" stroke-width="4"/><path d="M106 124H180" stroke="var(--accent)" stroke-width="4"/><circle cx="180" cy="124" r="7" fill="var(--accent)"/><text x="264" y="128" style="font-size:12px;fill:var(--ink)">50</text></svg></figure>
+    <div class="step-text"><h4><span class="step-n">3</span>Switch the light on</h4>
+    <p>Choose a <a href="#wavelength">Wavelength</a> that suits your dye. Click <span class="ui">Stream Off</span> first, so it
+    reads <span class="ui">Stream On</span>. Then click <span class="ui">Light Off</span>, so it reads
+    <span class="ui">Light On</span>. The LED comes on at once.</p>
+    <p>If you do it the other way round, MicroDrop says the light will wait for the stream. See
+    <a href="#stream">Stream</a>.</p></div>
+  </li>
+  <li class="step">
+    <figure class="step-panel"><svg viewBox="0 0 300 150" role="img" aria-label="Three droplets: too dark, well exposed and saturated"><rect x="0.5" y="0.5" width="299" height="149" rx="6" fill="var(--surface)" stroke="var(--line)"/><rect x="14" y="20" width="84" height="84" rx="4" fill="var(--fl-dark)"/><circle cx="56" cy="62" r="26" fill="var(--glow)" fill-opacity=".12"/><rect x="108" y="20" width="84" height="84" rx="4" fill="var(--fl-dark)"/><circle cx="150" cy="62" r="26" fill="var(--glow)" fill-opacity=".7"/><rect x="202" y="20" width="84" height="84" rx="4" fill="var(--fl-dark)"/><circle cx="244" cy="62" r="30" fill="var(--fl-glow)"/><circle cx="244" cy="62" r="25" fill="var(--fl-full)"/><text x="56" y="126" text-anchor="middle" style="font-size:12px">Too dark</text><text x="150" y="126" text-anchor="middle" style="font-size:12px;fill:var(--ok);font-weight:600">Good</text><text x="244" y="126" text-anchor="middle" style="font-size:12px">Saturated</text></svg></figure>
+    <div class="step-text"><h4><span class="step-n">4</span>Set the exposure</h4>
+    <p>Raise <a href="#exposure">Exposure</a> until the droplets are clearly visible but their brightest part is not flat
+    white. Use <a href="#gain">Gain</a> only when a longer exposure is not practical. The
+    <a href="#try-exposure">exposure figure</a> shows why.</p></div>
+  </li>
+  <li class="step">
+    <figure class="step-panel"><svg viewBox="0 0 300 150" role="img" aria-label="The capture chain with one row and the add and capture buttons"><rect x="0.5" y="0.5" width="299" height="149" rx="6" fill="var(--surface)" stroke="var(--line)"/><rect x="14" y="14" width="34" height="34" rx="4" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.5"/><use href="#ic-add" x="20" y="20" width="22" height="22" style="fill:var(--ink)"/><rect x="58" y="14" width="34" height="34" rx="4" fill="var(--surface-2)" stroke="var(--line)"/><use href="#ic-remove" x="64" y="20" width="22" height="22" style="fill:var(--ink)"/><rect x="206" y="14" width="34" height="34" rx="4" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.5"/><use href="#ic-photo_camera" x="212" y="20" width="22" height="22" style="fill:var(--ink)"/><rect x="250" y="14" width="34" height="34" rx="4" fill="var(--surface-2)" stroke="var(--line)"/><use href="#ic-play_circle" x="256" y="20" width="22" height="22" style="fill:var(--ink)"/><rect x="14" y="60" width="270" height="74" rx="4" fill="var(--surface-2)" stroke="var(--line)"/><text x="24" y="78" style="font-size:12px">Label</text><text x="250" y="78" style="font-size:12px">Run</text><rect x="15" y="86" width="268" height="24" fill="var(--accent-soft)"/><text x="24" y="102" style="font-size:12px;fill:var(--ink)">Blue_460_nm_1</text><use href="#ic-play_arrow" x="250" y="88" width="20" height="20" style="fill:var(--ink)"/></svg></figure>
+    <div class="step-text"><h4><span class="step-n">5</span>Add the capture and take it</h4>
+    <p>Click <i data-glyph="add" data-inline data-label="Add a capture from the panel's params"></i>. The panel's settings
+    become a row in the capture chain. Click <i data-glyph="photo_camera" data-inline
+    data-label="Capture the selected row now"></i> to take that picture now.</p>
+    <p>The light comes on, the picture is saved, and the light goes off.</p></div>
+  </li>
+  <li class="step">
+    <figure class="step-panel"><svg viewBox="0 0 300 150" role="img" aria-label="The captures folder with a picture and a 16bit_raw subfolder"><rect x="0.5" y="0.5" width="299" height="149" rx="6" fill="var(--surface)" stroke="var(--line)"/><text x="16" y="30" style="font-size:12px;fill:var(--ink);font-weight:600">captures</text><path d="M24 38V58H36M44 66V86H56M44 86V112H56" fill="none" stroke="var(--muted)"/><text x="42" y="62" style="font-size:12px;fill:var(--ink)">free_mode_&lt;time&gt;</text><text x="62" y="90" style="font-size:12px;fill:var(--ink)">Blue_460_nm_1_&lt;time&gt;.png</text><text x="62" y="116" style="font-size:12px;fill:var(--ink)">16bit_raw</text></svg></figure>
+    <div class="step-text"><h4><span class="step-n">6</span>Look at the picture</h4>
+    <p>Pictures go to the <code>captures</code> folder of the current experiment, and the Image Viewer finds them there. There
+    is a copy for looking at and a raw file for measuring. See <a href="#part-files">Where the pictures go</a>.</p></div>
+  </li>
+  <li class="step">
+    <figure class="step-panel"><svg viewBox="0 0 300 150" role="img" aria-label="The Attach Capture Chain dialog with Append, Replace, New step and Discard"><rect x="0.5" y="0.5" width="299" height="149" rx="6" fill="var(--surface)" stroke="var(--line)"/><rect x="12" y="14" width="276" height="120" rx="5" fill="var(--surface-2)" stroke="var(--line)"/><text x="24" y="36" style="font-size:12px;fill:var(--ink);font-weight:600">Attach Capture Chain</text><text x="24" y="60" style="font-size:12px">The free-mode chain holds 1 capture.</text><text x="24" y="78" style="font-size:12px">Attach to the selected step?</text><g style="font-size:11px"><rect x="22" y="98" width="58" height="24" rx="3" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="51" y="114" text-anchor="middle" style="font-size:11px;fill:var(--ink)">Append</text><rect x="86" y="98" width="58" height="24" rx="3" fill="var(--surface)" stroke="var(--line)"/><text x="115" y="114" text-anchor="middle" style="font-size:11px;fill:var(--ink)">Replace</text><rect x="150" y="98" width="64" height="24" rx="3" fill="var(--surface)" stroke="var(--line)"/><text x="182" y="114" text-anchor="middle" style="font-size:11px;fill:var(--ink)">New step</text><rect x="220" y="98" width="58" height="24" rx="3" fill="var(--surface)" stroke="var(--line)"/><text x="249" y="114" text-anchor="middle" style="font-size:11px;fill:var(--ink)">Discard</text></g></svg></figure>
+    <div class="step-text"><h4><span class="step-n">7</span>Give the capture to a protocol step</h4>
+    <p>Click a step in the protocol tree. MicroDrop asks what to do with your chain: choose
+    <span class="ui">Append</span>. The step's <span class="ui">Fluorescence</span> cell now shows <strong>1</strong>. When you
+    run the protocol, that step takes the picture by itself. See <a href="#attach">Attach Capture Chain</a>.</p></div>
+  </li>
+</ol>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-screen">
+<h2>What you see on screen</h2>
+<p class="intro">The controls pane from top to bottom. Click an arrow (<i data-glyph="expand_more" data-inline
+data-label="Section open"></i> open, <i data-glyph="chevron_right" data-inline data-label="Section folded"></i> folded) to fold
+a section away.</p>
+<div class="pane-map">
+<svg viewBox="0 0 320 500" role="img" aria-label="Labelled drawing of the fluorescence controls pane, numbered 1 to 9 from top to bottom">
+  <rect x="0.5" y="0.5" width="319" height="499" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+  <use href="#ic-expand_more" x="8" y="8" width="16" height="16" style="fill:var(--ink)"/><text x="28" y="21" style="fill:var(--ink);font-weight:600">Status</text>
+  <rect x="10" y="28" width="300" height="52" rx="3" fill="none" stroke="var(--line)"/>
+  <text x="20" y="44" style="font-size:11px">Connection: Active</text><text x="20" y="58" style="font-size:11px">Board: board name</text><text x="20" y="72" style="font-size:11px">Log: last message</text>
+  <use href="#ic-expand_more" x="8" y="86" width="16" height="16" style="fill:var(--ink)"/><text x="28" y="99" style="fill:var(--ink);font-weight:600">Control</text>
+  <rect x="10" y="106" width="300" height="54" rx="3" fill="none" stroke="var(--line)"/>
+  <rect x="18" y="112" width="126" height="20" rx="3" fill="var(--surface-2)" stroke="var(--line)"/><text x="81" y="126" text-anchor="middle" style="font-size:11px;fill:var(--ink)">Light Off</text>
+  <rect x="150" y="112" width="126" height="20" rx="3" fill="var(--surface-2)" stroke="var(--line)"/><text x="213" y="126" text-anchor="middle" style="font-size:11px;fill:var(--ink)">Stream Off</text>
+  <text x="20" y="151" style="font-size:11px">Device View Camera Feed</text><rect x="158" y="142" width="11" height="11" rx="2" fill="var(--accent)"/>
+  <use href="#ic-expand_more" x="8" y="166" width="16" height="16" style="fill:var(--ink)"/><text x="28" y="179" style="fill:var(--ink);font-weight:600">LED / Camera Params</text>
+  <rect x="10" y="186" width="300" height="152" rx="3" fill="none" stroke="var(--line)"/>
+  <text x="20" y="202" style="font-size:11px">Image Tag</text><text x="20" y="219" style="font-size:11px">Wavelength</text><text x="20" y="236" style="font-size:11px">Intensity (%)</text><text x="20" y="253" style="font-size:11px">Frequency (Hz)</text><text x="20" y="270" style="font-size:11px">Exposure (ms)</text><text x="20" y="287" style="font-size:11px">Gain</text><text x="20" y="304" style="font-size:11px">Camera Lead Time (ms)</text><text x="20" y="327" style="font-size:11px">Protocol Step Time of Capture:</text>
+  <g fill="none" stroke="var(--line)" stroke-width="3"><path d="M150 232H262M150 249H262M150 266H222M150 283H222M150 300H262"/></g>
+  <g fill="var(--accent)"><circle cx="206" cy="232" r="4"/><circle cx="196" cy="249" r="4"/><circle cx="154" cy="266" r="4"/><circle cx="152" cy="283" r="4"/><circle cx="152" cy="300" r="4"/></g>
+  <rect x="150" y="192" width="112" height="13" rx="2" fill="var(--surface-2)" stroke="var(--line)"/><rect x="150" y="209" width="112" height="13" rx="2" fill="var(--surface-2)" stroke="var(--line)"/><text x="154" y="219" style="font-size:10px;fill:var(--ink)">Blue (460 nm)</text>
+  <text x="230" y="270" style="font-size:10px">Auto</text><rect x="253" y="261" width="10" height="10" rx="2" fill="var(--surface-2)" stroke="var(--line)"/><text x="230" y="287" style="font-size:10px">Auto</text><rect x="253" y="278" width="10" height="10" rx="2" fill="var(--surface-2)" stroke="var(--line)"/>
+  <rect x="184" y="313" width="42" height="19" rx="3" fill="var(--ok)"/><text x="205" y="326" text-anchor="middle" style="font-size:10px;fill:var(--bg)">Start</text><rect x="230" y="313" width="34" height="19" rx="3" fill="var(--surface-2)" stroke="var(--line)"/><text x="247" y="326" text-anchor="middle" style="font-size:10px;fill:var(--ink)">End</text>
+  <rect x="10" y="346" width="300" height="144" rx="3" fill="none" stroke="var(--line)"/>
+  <text x="20" y="362" style="font-size:11px">Attached: Step 2</text>
+  <g style="fill:var(--ink)"><use href="#ic-add" x="20" y="369" width="18" height="18"/><use href="#ic-remove" x="44" y="369" width="18" height="18"/><use href="#ic-arrow_upward" x="84" y="369" width="18" height="18"/><use href="#ic-arrow_downward" x="108" y="369" width="18" height="18"/><use href="#ic-photo_camera" x="148" y="369" width="18" height="18"/><use href="#ic-play_circle" x="172" y="369" width="18" height="18"/></g>
+  <rect x="20" y="394" width="244" height="88" rx="2" fill="var(--surface-2)" stroke="var(--line)"/><text x="28" y="408" style="font-size:11px">Label</text><text x="234" y="408" style="font-size:11px">Run</text>
+  <rect x="21" y="413" width="242" height="18" fill="var(--accent-soft)"/><text x="28" y="426" style="font-size:11px;fill:var(--ink)">Blue_460_nm_1</text><text x="28" y="445" style="font-size:11px;fill:var(--ink)">Green_540_nm_2</text>
+  <g style="fill:var(--ink)"><use href="#ic-play_arrow" x="236" y="414" width="16" height="16"/><use href="#ic-play_disabled" x="236" y="433" width="16" height="16"/></g>
+  <g fill="var(--accent)"><circle cx="294" cy="54" r="10"/><circle cx="294" cy="122" r="10"/><circle cx="294" cy="148" r="10"/><circle cx="284" cy="215" r="10"/><circle cx="284" cy="240" r="10"/><circle cx="284" cy="275" r="10"/><circle cx="284" cy="322" r="10"/><circle cx="294" cy="378" r="10"/><circle cx="284" cy="436" r="10"/></g>
+  <g text-anchor="middle"><text x="294" y="58" style="fill:var(--bg);font-weight:700">1</text><text x="294" y="126" style="fill:var(--bg);font-weight:700">2</text><text x="294" y="152" style="fill:var(--bg);font-weight:700">3</text><text x="284" y="219" style="fill:var(--bg);font-weight:700">4</text><text x="284" y="244" style="fill:var(--bg);font-weight:700">5</text><text x="284" y="279" style="fill:var(--bg);font-weight:700">6</text><text x="284" y="326" style="fill:var(--bg);font-weight:700">7</text><text x="294" y="382" style="fill:var(--bg);font-weight:700">8</text><text x="284" y="440" style="fill:var(--bg);font-weight:700">9</text></g>
+</svg>
+<ol>
+  <li><a href="#status-section">Status</a>: is the light board connected, which board it is, and what it last said.</li>
+  <li><a href="#light">Light</a> and <a href="#stream">Stream</a>: switch the LEDs by hand.</li>
+  <li><a href="#camera-feed">Device View Camera Feed</a>: show or hide the live picture.</li>
+  <li><a href="#image-tag">Image Tag</a> and <a href="#wavelength">Wavelength</a>: the name and the colour.</li>
+  <li><a href="#intensity">Intensity</a> and <a href="#frequency">Frequency</a>: how the LED is driven.</li>
+  <li><a href="#exposure">Exposure</a>, <a href="#gain">Gain</a> and <a href="#lead-time">Camera Lead Time</a>: how the camera
+  takes the picture.</li>
+  <li><a href="#step-time">Protocol Step Time of Capture</a>: when in a step the picture is taken.</li>
+  <li>The chain's <a href="#part-icons">buttons</a>, under a line that names the
+  <a href="#attached-line">step the chain belongs to</a>.</li>
+  <li><a href="#capture-chain">The capture chain</a>: one row per picture, taken from top to bottom.</li>
+</ol>
+</div>
+<p>When you choose <span class="ui">Multi-Channel</span> as the wavelength, one more section appears below
+<span class="ui">Intensity (%)</span>: the <a href="#mix">Multi-Channel Mix</a>.</p>
+
+<section data-term id="status-section" data-where="Status">
+  <h3>Connection, Board and Log</h3>
+  <p>Three read-only lines about the light board. They say nothing about the camera.</p>
+  <div data-read><p><strong>Connection</strong> is Active or Inactive. <strong>Board</strong> is the board's own name; it shows
+  "-" before a board connects and "unknown" if the board gives no name. <strong>Log</strong> is the last line the board
+  sent.</p></div>
+  <div data-typical><p>Inactive, "-" and "-" until a board connects.</p></div>
+</section>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-icons">
+<h2>Buttons and icons</h2>
+<p class="intro">Hover over a button in MicroDrop to see the tooltip quoted here.</p>
+
+<section data-term id="icons-chain" data-where="above the capture chain">
+  <h3>Capture chain buttons</h3>
+  <div class="table-wrap">
+  <table class="small icons-table">
+    <thead><tr><th>Icon</th><th>Tooltip</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td class="icons"><i data-glyph="add"></i></td><td class="lbl">Add a capture from the panel's params</td><td>Adds a row
+      at the end with the settings shown in the panel, and selects it.</td></tr>
+      <tr><td class="icons"><i data-glyph="remove"></i></td><td class="lbl">Delete the selected capture (the last one when nothing
+      is selected)</td><td>Removes one row, without asking. Right-click ▸ <span class="ui">Delete</span> removes the row you
+      clicked. The <kbd>Delete</kbd> key removes only a selected row.</td></tr>
+      <tr><td class="icons"><i data-glyph="arrow_upward"></i><i data-glyph="arrow_downward"></i></td><td class="lbl">Move the
+      selected capture up / down</td><td>Changes the order in which pictures are taken. Rows cannot be dragged.</td></tr>
+      <tr><td class="icons"><i data-glyph="photo_camera"></i></td><td class="lbl">Capture the selected row now (ticked or
+      not)</td><td>Takes one picture. Greyed while the light board is disconnected, a protocol runs or another capture is being taken.</td></tr>
+      <tr><td class="icons"><i data-glyph="play_circle"></i></td><td class="lbl">Run the ticked captures now</td><td>Takes every
+      row whose Run icon is on, from top to bottom. Greyed in the same cases.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section data-term id="icons-run" data-where="Run column of the chain">
+  <h3>Run icons</h3>
+  <div class="table-wrap">
+  <table class="small icons-table">
+    <thead><tr><th>Icon</th><th>Name here</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td class="icons"><i data-glyph="play_arrow"></i></td><td class="lbl">Ticked</td><td>This capture runs. Click the icon to
+      park it.</td></tr>
+      <tr><td class="icons"><i data-glyph="play_disabled"></i></td><td class="lbl">Parked</td><td>This capture stays in the list with
+      its settings but is skipped. Click the icon to bring it back.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section data-term id="icons-other" data-where="pane, status bar and Device Viewer">
+  <h3>Other icons</h3>
+  <div class="table-wrap">
+  <table class="small icons-table">
+    <thead><tr><th>Icon</th><th>Name or tooltip</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td class="icons"><i data-glyph="ICON_EMOJI_OBJECTS"></i></td><td class="lbl">Fluorescence Status:</td><td>In the status bar.
+      Grey is Disconnected, green is Connected. The tooltip adds <em>Click to search for a connection.</em>, or <em>Searching for
+      device…</em> while it looks.</td></tr>
+      <tr><td class="icons"><i data-glyph="expand_more"></i><i data-glyph="chevron_right"></i></td><td class="lbl">Fold
+      arrows</td><td>Open or fold a section of the pane.</td></tr>
+      <tr><td class="icons"><i data-glyph="add"></i></td><td class="lbl">Save the shares as a preset</td><td>In the Multi-Channel Mix.
+      Works once you have typed a name in <span class="ui">Save As</span>.</td></tr>
+      <tr><td class="icons"><i data-glyph="remove"></i></td><td class="lbl">Delete the picked preset</td><td>In the Multi-Channel Mix.
+      Deletes it without asking. The sliders keep their values.</td></tr>
+      <tr><td class="icons"><i data-glyph="videocam_off"></i><i data-glyph="videocam" data-on></i></td><td class="lbl">Camera Off /
+      Camera On</td><td>In the Device Viewer. Switches the chosen camera on or off; the tooltip says the current state.</td></tr>
+      <tr><td class="icons"><i data-glyph="flip_camera_ios"></i></td><td class="lbl">Refresh Camera List</td><td>In the Device
+      Viewer. Looks for cameras again after you plug one in.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-light">
+<h2>Switching the light by hand</h2>
+<p class="intro">Two buttons work together. <em>Light</em> says whether you want light. <em>Stream</em> says whether the pane may
+talk to the light board.</p>
+
+<section data-term id="light" data-where="Control">
+  <h3>Light On / Light Off</h3>
+  <p>Your wish to have the chosen LED on. The button needs a connected light board.</p>
+  <div data-what><p>With the stream on, the LED follows the button at once. With the stream off, <em>Light On</em> only waits, and
+  MicroDrop says <em>The lighting change will apply when you start the stream.</em></p>
+  <p>A manual capture switches the LEDs itself and leaves them all off. If the stream is on, the button goes back to
+  <span class="ui">Light Off</span> when the capture starts. Click it to switch the light on again. Changes to the light during a
+  capture wait until it has ended.</p></div>
+  <div data-when><p>To look at the live picture while you choose settings. You do not need it for captures: they switch the light
+  by themselves.</p></div>
+  <div data-typical><p>Off every time MicroDrop starts, whatever it was before.</p></div>
+</section>
+
+<section data-term id="stream" data-where="Control">
+  <h3>Stream On / Stream Off</h3>
+  <p>The master switch between the pane and the light board. It is not the camera picture.</p>
+  <div data-what><p>While it is on, a change to wavelength, intensity, mix or frequency reaches a lit LED straight away. While it
+  is off, changes wait in the pane.</p>
+  <p>If <span class="ui">Light On</span> is set, starting the stream lights the LED at the Intensity and Frequency shown in the
+  pane. If not, it sends only the frequency. Stopping the stream turns every LED off and sets the light button back to <span class="ui">Light Off</span>.</p></div>
+  <div data-when><p>Switch it on to work with the light live. Switch it off to be sure the pane leaves the board dark. Captures and
+  protocol runs do not need it.</p></div>
+  <div data-typical><p>Off every time MicroDrop starts.</p></div>
+  <figure data-demo="gate" data-title="Light and Stream" aria-label="Simulation of the Light and Stream buttons">
+    <div class="controls">
+      <button type="button" class="fl-btn" data-act="light" aria-pressed="false">Light Off</button>
+      <button type="button" class="fl-btn" data-act="stream" aria-pressed="false">Stream Off</button>
+      <label>Intensity (%) <input type="range" id="fl-gate-int" min="0" max="100" step="1" value="50"></label><output for="fl-gate-int"></output>
+    </div>
+    <div class="controls">
+      <button type="button" class="fl-btn" data-act="capture">Capture the selected row now</button>
+      <button type="button" class="fl-btn" data-act="reset">Reset</button>
+    </div>
+    <div class="fl-two">
+      <svg viewBox="0 0 260 130" role="img" aria-label="LED and droplet"></svg>
+      <div><p class="fl-label">What the light board was told</p><ol class="fl-log"></ol></div>
+    </div>
+    <p class="status" aria-live="polite"></p>
+    <figcaption><strong>Try:</strong> click Light first, then Stream, then Stream again. <strong>Notice:</strong> the LED stays
+    dark until the stream starts, and stopping the stream also resets the light button. A manual
+    capture resets it too, if the stream is on. The glow is only a picture of the
+    intensity setting, not a measured brightness.</figcaption>
+  </figure>
+</section>
+
+<section data-term id="camera-feed" data-where="Control">
+  <h3>Device View Camera Feed</h3>
+  <p>Shows the live ASI picture in the Device Viewer.</p>
+  <div data-what><p>It needs the camera to be chosen and on, but not the light board. To keep the app quick, the live picture is
+  limited to about 960 pixels wide and 20 frames per second. Saved pictures always have the full size.</p></div>
+  <div data-when><p>Untick it to hide the picture and see the bare electrodes. Captures still work.</p></div>
+  <div data-typical><p>Ticked.</p></div>
+</section>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-settings">
+<h2>LED and camera settings</h2>
+<p class="intro">These settings describe one capture. When a chain row is selected, you are editing that row. When none is
+selected, you are preparing the next one.</p>
+
+<section data-term id="image-tag" data-where="LED / Camera Params">
+  <h3>Image Tag</h3>
+  <p>An optional word put in front of the capture's name.</p>
+  <div data-when><p>To tell captures apart later, for example <code>before</code> and <code>after</code>.</p></div>
+  <div data-read><p>The tag, the wavelength and the row's position make the <a href="#chain-label">label</a>, such as
+  <code>before_Blue_460_nm_1</code>. The label also starts the file name. Characters other than letters, digits, spaces, dashes
+  and underscores are dropped.</p></div>
+  <div data-typical><p>Empty: no tag.</p></div>
+</section>
+
+<section data-term id="wavelength" data-where="LED / Camera Params">
+  <h3>Wavelength</h3>
+  <p>Which LED lights the sample. A wavelength, in nanometres (nm), is the exact colour of the light.</p>
+  <div data-what><p>The list holds the channels the connected board reports. A board that does not report them gets this list:
+  Blue (460 nm), Cyan (490 nm), Green (540 nm), Orange (600 nm), Red (630 nm) and Deep Red (660 nm). The last entry is always
+  <span class="ui">Multi-Channel</span>, which lights several LEDs at once.</p></div>
+  <div data-when><p>Pick the colour your dye absorbs. The dye's data sheet calls this the excitation wavelength.</p></div>
+  <div data-read><p>Changing the wavelength while the light is on turns the old LED off before the new one comes on.</p></div>
+  <div data-typical><p>The first in the list, Blue (460 nm).</p></div>
+</section>
+
+<section data-term id="intensity" data-where="LED / Camera Params">
+  <h3>Intensity (%)</h3>
+  <p>How bright the LED is.</p>
+  <div data-what><p>The board does not dim an LED; it switches it on and off very fast. Intensity is the share of time it is on,
+  also called the <strong>duty cycle</strong>. At 50 % it is on half the time.</p></div>
+  <div data-when><p>Raise it to get more glow with the same exposure. Lower it if the picture is too bright even with a short
+  exposure.</p></div>
+  <div data-typical data-fact="Range and start"><p>0 to 100 %, starting at 50 %. At 0 % the LED is dark.</p></div>
+</section>
+
+<section data-term id="mix" data-where="shown when Wavelength is Multi-Channel">
+  <h3>Multi-Channel Mix</h3>
+  <p>Lights several LEDs together, each at its own share of the Intensity.</p>
+  <div data-what><p>There is one slider per channel, from 0 to 100 %. Each LED runs at
+  <strong>Intensity × share / 100</strong>, rounded to a whole percent. A share of 0 keeps that LED off.</p></div>
+  <div data-when><p>To excite two dyes in one picture, or to mix a light for ordinary pictures. For separate pictures per colour, use
+  separate chain rows instead.</p></div>
+  <div data-read><p>Shares do not have to add up to 100. MicroDrop does not limit the total, so the mix is applied as you set
+  it.</p></div>
+  <div data-typical><p>All shares start at 0, so a new mix is dark until you raise one.</p></div>
+  <figure data-demo="mix" data-title="Multi-Channel Mix" aria-label="Simulation of the multi-channel LED mix">
+    <div class="controls">
+      <label>Intensity (%) <input type="range" id="fl-mix-int" min="0" max="100" step="1" value="50"></label><output for="fl-mix-int"></output>
+      <button type="button" data-act="one">Blue only</button><button type="button" data-act="two">Blue + Green</button><button type="button" data-act="all">All at 100</button>
+    </div>
+    <div class="fl-shares"></div>
+    <svg viewBox="0 0 520 196" role="img" aria-label="On and off time of each LED"></svg>
+    <p class="status" aria-live="polite"></p>
+    <figcaption><strong>Try:</strong> set two shares, then move only Intensity. <strong>Notice:</strong> both LEDs change
+    together and keep their ratio. Filled blocks show when an LED is on, over four switching cycles. The six channels are the
+    standard list; your board may report others.</figcaption>
+  </figure>
+</section>
+
+<section data-term id="mix-presets" data-where="Multi-Channel Mix">
+  <h3>Save As and Preset</h3>
+  <p>Keep a mix under a name and load it again later.</p>
+  <div data-when><p>Type a name in <span class="ui">Save As</span> and click <i data-glyph="add" data-inline
+  data-label="Save the shares as a preset"></i>. To load a mix, pick it in <span class="ui">Preset</span>.</p></div>
+  <div data-read><p>A preset holds the shares, not the Intensity. Saving under an existing name overwrites it without asking. If a
+  Multi-Channel row is selected, loading a preset changes that row.</p></div>
+</section>
+
+<section data-term id="frequency" data-where="LED / Camera Params">
+  <h3>Frequency (Hz)</h3>
+  <p>How many times per second the LED is switched on and off.</p>
+  <div data-what><p>It sets how fast the switching is, not how bright the light is. Brightness is
+  <a href="#intensity">Intensity</a>.</p></div>
+  <div data-when><p>Leave it alone in normal use. A low frequency with a very short exposure can catch only part of a cycle, so
+  pictures may differ in brightness. At 40000 Hz one cycle lasts 0.025 ms.</p></div>
+  <div data-typical data-fact="Range and start"><p>20 to 100000 Hz, starting at 40000 Hz.</p></div>
+</section>
+
+<section data-term id="exposure" data-where="LED / Camera Params">
+  <h3>Exposure (ms)</h3>
+  <p>How long the camera collects light for one picture, in milliseconds.</p>
+  <div data-what><p>Twice the exposure gives about twice the brightness, until the camera is full. A pixel that is full is
+  <strong>saturated</strong>: it shows the highest value however much more light arrives.</p></div>
+  <div data-when><p>This is the first setting to raise for a faint glow. A long exposure also makes each capture slower, and a
+  moving droplet blurs.</p></div>
+  <div data-fact="Auto"><p>Tick <span class="ui">Auto</span> and MicroDrop adjusts the exposure itself, one step per frame. The
+  slider is greyed. See <a href="#auto-mode">Auto</a>.</p></div>
+  <div data-typical data-fact="Range and start"><p>0.032 to 60000 ms (one minute), starting at 10 ms with Auto off.</p></div>
+</section>
+
+<section data-term id="gain" data-where="LED / Camera Params">
+  <h3>Gain</h3>
+  <p>How much the camera amplifies the signal after collecting the light.</p>
+  <div data-what><p>Gain counts in steps of 0.1 dB, so <strong>60 more gain is about twice as bright</strong>. It amplifies the
+  noise as well as the glow. It does not collect more light.</p></div>
+  <div data-when><p>Use it when the exposure you would need is too long.</p></div>
+  <div data-fact="Auto"><p>Tick <span class="ui">Auto</span> and MicroDrop adjusts the gain itself. If both Autos are on, it uses
+  exposure first and adds gain only when exposure has reached its limit.</p></div>
+  <div data-typical data-fact="Range and start"><p>0 to 600, starting at 0 with Auto off.</p></div>
+  <figure data-demo="exposure" data-title="Exposure, Gain and Saturation" id="try-exposure" aria-label="Simulation of exposure, gain and saturation">
+    <div class="controls">
+      <label>Exposure (ms) <input type="range" id="fl-exp" min="0" max="4" step="0.02" value="1"></label><output for="fl-exp"></output>
+      <label>Gain <input type="range" id="fl-gain" min="0" max="600" step="10" value="0"></label><output for="fl-gain"></output>
+    </div>
+    <div class="controls">
+      <label>Intensity (%) <input type="range" id="fl-exp-int" min="0" max="100" step="1" value="50"></label><output for="fl-exp-int"></output>
+      <label><input type="checkbox" id="fl-auto-exp"> Exposure Auto</label>
+      <label><input type="checkbox" id="fl-auto-gain"> Gain Auto</label>
+    </div>
+    <svg viewBox="0 0 520 250" role="img" aria-label="Picture of three droplets and a brightness line across them"></svg>
+    <table></table>
+    <p class="status" aria-live="polite"></p>
+    <figcaption><strong>Try:</strong> raise Exposure slowly, then go back and raise Gain instead. <strong>Notice:</strong> once
+    droplet A is flat at the top, the ratio A to C is wrong, and gain makes the line rougher. The droplet brightness and the
+    noise are made-up numbers. The gain rule and the Auto rules are the app's; the slider here covers 1 to 10000 ms.</figcaption>
+  </figure>
+</section>
+
+<section data-term id="auto-mode" data-where="beside Exposure and Gain">
+  <h3>Auto</h3>
+  <p>Lets MicroDrop find the exposure or gain while the camera runs.</p>
+  <div data-what><p>After each frame MicroDrop compares the <strong>average brightness of the whole picture</strong> with the
+  <a href="#adv-auto">Target Brightness</a>. It then changes the setting, by at most a factor of two per frame, until the average
+  is within 5 of the target.</p></div>
+  <div data-when><p>To find a good starting point. Switch Auto off again before you compare pictures: with Auto on, each picture may
+  get a different exposure or gain.</p></div>
+  <div data-read><p>When you untick Auto, the value it found stays as your manual value.</p>
+  <p>A few bright droplets on a dark chip have a low average, so Auto can brighten the picture until the droplets are
+  saturated.</p></div>
+  <div data-typical><p>Both off.</p></div>
+</section>
+
+<section data-term id="lead-time" data-where="LED / Camera Params">
+  <h3>Camera Lead Time (ms)</h3>
+  <p>An extra wait between switching the light on and taking the picture.</p>
+  <div data-what><p>Every capture already waits 0.2 seconds for the LED to settle. The lead time is added to that.</p></div>
+  <div data-when><p>Raise it when Auto is on, so it has some frames to settle, or when the first picture after a change of settings
+  looks different from the next one.</p></div>
+  <div data-typical data-fact="Range and start"><p>0 to 60000 ms, starting at 0.</p></div>
+</section>
+
+<section data-term id="step-time" data-where="LED / Camera Params">
+  <h3>Protocol Step Time of Capture: Start / End</h3>
+  <p>When in a protocol step this capture is taken.</p>
+  <div data-what><p><span class="ui">Start</span> takes it as the step begins. <span class="ui">End</span> takes it when the
+  step has finished. With both on, the step takes it twice. At least one is always on: switch off the only one, and the other
+  comes on.</p></div>
+  <div data-when><p>Use End to see the result of a step, such as a mix. Use both to compare before and after.</p></div>
+  <div data-read><p>This matters only in a protocol run. The two manual capture buttons ignore it.</p></div>
+  <div data-typical><p>Start on, End off.</p></div>
+</section>
+<p>MicroDrop remembers these settings between sessions, except the Image Tag and Start / End.</p>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-chain">
+<h2>The capture chain</h2>
+<p class="intro">A list of captures, taken from top to bottom.</p>
+
+<section data-term id="capture-chain" data-where="bottom of the pane">
+  <h3>Rows and the panel</h3>
+  <p>Each row is one capture with its own complete set of LED and camera settings.</p>
+  <div data-what><p>Click a row and its settings appear in the panel above. From then on, <strong>every change in the panel changes
+  that row</strong>. There is no save button. If the stream and light are on, clicking a row also switches the LED to that row's
+  settings.</p></div>
+  <div data-when><p>To make a second, similar capture: click <i data-glyph="add" data-inline
+  data-label="Add a capture"></i>. The new row copies the panel and is selected, so you can change it straight away.</p></div>
+</section>
+
+<section data-term id="chain-label" data-where="Label column">
+  <h3>Label</h3>
+  <p>The capture's name. MicroDrop writes it; you cannot type in it.</p>
+  <div data-read><p>It is the tag (if any), the wavelength and the position in the chain: <code>Green_540_nm_2</code> is the second
+  row, in green. A mix lists its lit channels by first letter and share: <code>Multi_B100_G60_1</code> is Blue at 100 and Green at
+  60. Deep Red is <code>DR</code>. The number changes when you move the row.</p></div>
+</section>
+
+<section data-term id="chain-run" data-where="Run column">
+  <h3>Run</h3>
+  <p>Whether the capture is taken (<i data-glyph="play_arrow" data-inline data-label="ticked"></i>) or parked
+  (<i data-glyph="play_disabled" data-inline data-label="parked"></i>).</p>
+  <div data-when><p>Park a capture to skip it for now without losing its settings. Only <span class="ui">Capture the selected row
+  now</span> takes a parked row.</p></div>
+  <div data-typical><p>Ticked for a new row.</p></div>
+</section>
+
+<section data-term id="attached-line" data-where="above the chain buttons">
+  <h3>Attached: …</h3>
+  <p>Names the protocol step this chain belongs to. It is blank in free mode.</p>
+  <div data-read><p><em>Attached: Step 1.2</em> means changes go to step 1.2. <em>(+2 steps)</em> means two more steps are
+  selected as well.</p></div>
+  <div class="callout warn"><p><strong>Several steps selected?</strong> The pane shows the chain of the current step only. Your
+  first change writes that whole chain to <strong>all selected steps</strong> and replaces what they had.</p></div>
+</section>
+
+<section data-term id="free-mode" data-where="no step selected">
+  <h3>Free mode</h3>
+  <p>A chain that belongs to no step. You are in free mode when nothing, or a group, is selected in the protocol tree.</p>
+  <div data-when><p>To try settings and take pictures without a protocol.</p></div>
+  <div data-read><p>A free-mode chain is kept in memory only. It is gone when you close MicroDrop. To keep it, attach it to a step
+  and save the protocol.</p></div>
+</section>
+
+<section data-term id="attach" data-where="dialog when you select a step or group">
+  <h3>Attach Capture Chain</h3>
+  <p>Appears when you have captures in free mode and then select a step or a group.</p>
+  <div class="table-wrap">
+  <table class="small">
+    <thead><tr><th>Choice</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td><span class="ui">Append</span></td><td>Your captures are added after those the step already has. With several steps selected, see the
+      warning below.</td></tr>
+      <tr><td><span class="ui">Replace</span></td><td>Your captures take the place of the step's own.</td></tr>
+      <tr><td><span class="ui">New step</span></td><td>A new step called <em>Step (capture chain)</em> is made with your captures: after
+      the selected step, or inside the selected group. The pane then goes empty. Click the new step to see its chain.</td></tr>
+      <tr><td><span class="ui">Discard</span></td><td>Throws your captures away. MicroDrop asks once more: <em>They are not saved
+      anywhere.</em> Choose <span class="ui">Discard</span> or <span class="ui">Keep</span>.</td></tr>
+      <tr><td>Cancel</td><td>Nothing changes. The chain stays unattached.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A group cannot hold captures itself, so it offers only <span class="ui">New step</span> and
+  <span class="ui">Discard</span>. The dialog does not appear during a protocol run.</p>
+  <div class="callout warn"><p><strong>Several steps selected?</strong> Append adds your captures to the chain of the current step.
+  That chain then <strong>replaces the chains of all the other selected steps</strong>. Replace also writes to all of them.</p></div>
+</section>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-protocol">
+<h2>Captures in a protocol</h2>
+<p class="intro">Once a chain is attached to a step, a run takes the pictures by itself.</p>
+
+<section data-term id="try-chain" data-where="interactive">
+  <h3>Build a chain and run its step</h3>
+  <p>A small copy of the chain and of one protocol step, called <em>Image</em>, at position 2.</p>
+  <figure data-demo="chain" data-title="Build and Run a Capture Chain" aria-label="Simulation of a capture chain and the protocol step that runs it">
+    <div class="controls">
+      <label>Image Tag <input type="text" id="fl-ch-tag" maxlength="16" autocomplete="off"></label>
+      <label>Wavelength <select id="fl-ch-wl"></select></label>
+      <button type="button" class="fl-btn" data-phase="start" aria-pressed="true">Start</button>
+      <button type="button" class="fl-btn" data-phase="end" aria-pressed="false">End</button>
+    </div>
+    <div class="controls" role="group" aria-label="Chain buttons">
+      <button type="button" class="fl-btn" data-act="add">Add</button>
+      <button type="button" class="fl-btn" data-act="remove">Delete</button>
+      <button type="button" class="fl-btn" data-act="up">Move up</button>
+      <button type="button" class="fl-btn" data-act="down">Move down</button>
+    </div>
+    <div class="fl-two">
+      <div><table class="small fl-chain"><thead><tr><th>Label</th><th>Run</th></tr></thead><tbody></tbody></table></div>
+      <div><p class="fl-label">The step in the protocol tree</p>
+      <table class="small"><thead><tr><th>Id</th><th>Name</th><th>Fluorescence</th><th>Capture</th></tr></thead>
+      <tbody><tr><td>2</td><td>Image</td><td data-cell="count"></td><td data-cell="lock"></td></tr></tbody></table></div>
+    </div>
+    <div class="controls">
+      <button type="button" class="fl-btn" data-act="step">Run the protocol step</button>
+      <button type="button" class="fl-btn" data-act="manual">Run the ticked captures now</button>
+      <button type="button" class="fl-btn" data-act="reset">Reset</button>
+    </div>
+    <p class="status" aria-live="polite"></p>
+    <div class="fl-two">
+      <div><p class="fl-label">What happens, in order</p><ol class="fl-log"></ol></div>
+      <div><p class="fl-label">New files in captures</p><pre class="fl-files"></pre></div>
+    </div>
+    <figcaption><strong>Try:</strong> run the step, then park a row or switch on End for it, and run again.
+    <strong>Notice:</strong> Start and End pictures land in separate folders, and the manual button ignores Start and End. Times
+    are shortened, and &lt;time&gt; stands for the real date and time.</figcaption>
+  </figure>
+</section>
+
+<section data-term id="fluorescence-column" data-where="protocol tree">
+  <h3>Fluorescence column</h3>
+  <p>Shows how many captures a step has. You cannot type in it; edit the chain in the pane.</p>
+  <div data-read><p><strong>3</strong> means three captures. <strong>2/3</strong> means two of three will run and one is parked. A
+  blank cell means none. The cell's tooltip lists the labels.</p></div>
+</section>
+
+<section data-term id="capture-lock" data-where="protocol tree">
+  <h3>The locked Capture cell</h3>
+  <p>When a step has a ticked fluorescence capture, you cannot change its ordinary <span class="ui">Capture</span> cell.</p>
+  <div data-what><p>The step's <span class="ui">Capture</span> cell is locked. The reason reads, for example, <em>Fluorescence chain
+  (2 captures) owns this step's imaging</em>. If Capture was on, MicroDrop opens a dialog called
+  <span class="ui">Capture Disabled</span>, once per session.</p>
+  <p><strong>The lock does not switch Capture off.</strong> If it was on, the step still takes the ordinary picture too. If you do
+  not want that, untick Capture before you add fluorescence captures.</p></div>
+  <div data-when><p>To unlock it, park or delete all captures of that step.</p></div>
+</section>
+
+<section data-term id="run-sequence" data-where="during a run">
+  <h3>What a run does with the camera and light</h3>
+  <p>MicroDrop does this when at least one step in the run has a fluorescence capture, <strong>even a parked one</strong>. A run
+  without any skips it and needs no camera.</p>
+  <ol>
+    <li>It chooses the first ASI camera in the Device Viewer and switches it on. It waits up to 10 seconds for an answer.</li>
+    <li>It turns on <span class="ui">Device View Camera Feed</span> if it was off, and waits 2 seconds for the camera to warm
+    up.</li>
+    <li>At each step it takes the Start captures, runs the step, then takes the End captures. The LEDs go off after each
+    group.</li>
+    <li>At the end it switches all LEDs off, and puts the camera and the feed setting back as they were.</li>
+  </ol>
+  <p>The pane follows along and highlights the row being taken. Its controls send nothing to the light board or camera during a
+  run. A preview run takes no pictures and leaves the light and camera alone.</p>
+</section>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-effects">
+<h2>What happens when you...</h2>
+<div class="table-wrap">
+<table class="small" id="effects-table">
+  <thead><tr><th>You do this</th><th>This happens</th></tr></thead>
+  <tbody>
+    <tr><td>Double the Exposure</td><td>The picture gets about twice as bright, until parts saturate. Each capture takes longer.</td></tr>
+    <tr><td>Add 60 to Gain</td><td>The picture gets about twice as bright, and the noise grows with it.</td></tr>
+    <tr><td>Change a setting while a row is selected</td><td>That row is changed at once, and so is the step it belongs to.</td></tr>
+    <tr><td>Change a setting while several steps are selected</td><td>All selected steps get the chain you see.</td></tr>
+    <tr><td>Click a row while light and stream are on</td><td>The LED switches to that row's settings.</td></tr>
+    <tr><td>Take a manual capture with the stream off</td><td>It works. The light comes on for the picture and goes off again.</td></tr>
+    <tr><td>Take a manual capture with light and stream on</td><td>The button goes back to <span class="ui">Light Off</span> when the capture starts,
+    and the LEDs are off when it ends. Click the button to switch the light on again.</td></tr>
+    <tr><td>Stop the stream</td><td>All LEDs go off and the button goes back to <span class="ui">Light Off</span>.</td></tr>
+    <tr><td>Park every capture of a step</td><td>The step takes no fluorescence picture. Its Capture cell is free again; if it is ticked, the ordinary
+    picture is still taken.</td></tr>
+    <tr><td>Change Gamma, Contrast or Brightness</td><td>Only the live picture changes. Saved files do not.</td></tr>
+    <tr><td>Close MicroDrop, or unplug the light board, with the light on</td><td>MicroDrop <strong>does not switch the LEDs
+    off</strong>. They can stay on. Stop the stream first.</td></tr>
+    <tr><td>Close MicroDrop with a free-mode chain</td><td>The chain is lost.</td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-files">
+<h2>Where the pictures go</h2>
+<p class="intro">Every run of a chain makes one new folder inside the experiment's <code>captures</code> folder.</p>
+
+<section data-term id="capture-folders" data-where="experiment folder ▸ captures">
+  <h3>Folder names</h3>
+  <div class="table-wrap">
+  <table class="small">
+    <thead><tr><th>Taken by</th><th>Folder</th></tr></thead>
+    <tbody>
+      <tr><td>A protocol, at step start</td><td><code>Image_start_2_&lt;time&gt;</code></td></tr>
+      <tr><td>A protocol, at step end</td><td><code>Image_end_2_&lt;time&gt;</code></td></tr>
+      <tr><td>You, with a step selected</td><td><code>Image_2_&lt;time&gt;</code></td></tr>
+      <tr><td>You, in free mode</td><td><code>free_mode_&lt;time&gt;</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Here the step is called <em>Image</em> and its position is 2. The time looks like <code>2026_12_24-15_30_00</code>. It is in
+  <strong>UTC</strong> (world time), so it can differ from your clock by some hours.</p>
+</section>
+
+<section data-term id="raw-files" data-where="inside each folder">
+  <h3>Picture for viewing, raw file for measuring</h3>
+  <p>Each capture is saved twice, both times as a PNG without loss.</p>
+  <ul class="uses">
+    <li><code>Blue_460_nm_1_&lt;time&gt;.png</code>: an 8-bit copy, with 256 brightness levels. Good for looking and
+    presentations.</li>
+    <li><code>16bit_raw/Blue_460_nm_1_&lt;time&gt;_raw.png</code>: what the camera delivered. It has up to 65536 levels when
+    <a href="#adv-format">Image Type</a> is RAW 16-bit. <strong>Use this one to measure.</strong></li>
+  </ul>
+  <div class="callout warn"><p><strong>Do not compare brightness between the viewing copies.</strong> For a 16-bit picture MicroDrop
+  picks one of two scales, depending on the brightest pixel. The scales differ by a factor of 16, so two similar captures can look
+  very different. The raw files are not scaled.</p></div>
+</section>
+
+<section data-term id="capture-details" data-where="Image Viewer ▸ Metadata">
+  <h3>Capture Details</h3>
+  <p>Both files carry the settings they were taken with.</p>
+  <div data-read><p>They list the light settings, the step, the camera temperature and more. For exposure and gain you find two
+  values: the one <strong>requested</strong> and the one <strong>actually used</strong>. They differ when Auto was on.</p></div>
+</section>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-advanced">
+<h2>Advanced camera controls</h2>
+<p class="intro">The <strong>Advanced Fluorescence Camera Controls</strong> pane has five tabs. Changes apply to the running camera
+and are remembered. The first four tabs have a <span class="ui">Defaults</span> button. The choices narrow to what your camera
+supports once it runs.</p>
+
+<section data-term id="adv-format" data-where="Format tab">
+  <h3>Format</h3>
+  <dl class="glossary">
+    <dt>Binning</dt><dd>Joins neighbouring pixels into one. 2x2 gives a smaller picture that is less noisy. Choices 1x1 (full) to
+    4x4; starts at 1x1.</dd>
+    <dt>Image Type</dt><dd>RAW 16-bit, RAW 8-bit, RGB 24-bit or Mono 8-bit. Keep RAW 16-bit for measuring; it is the start
+    value.</dd>
+    <dt>Resolution</dt><dd>The full picture, or a smaller area cut from its centre. Starts at full.</dd>
+  </dl>
+</section>
+
+<section data-term id="adv-display" data-where="Display tab">
+  <h3>Display</h3>
+  <dl class="glossary">
+    <dt>Gamma, Contrast, Brightness</dt><dd>Change how the live picture looks. They never change saved files. Gamma goes from 0.1 to
+    2.0, Contrast from 0 to 10, Brightness from 0 to 2.0. All start at 1.0, which means no change.</dd>
+    <dt>WB Red, WB Blue</dt><dd>White balance, for colour cameras only: 1 to 99, starting at 52 and 95. These go to the camera, so
+    they <strong>do</strong> change saved files.</dd>
+  </dl>
+</section>
+
+<section data-term id="adv-usb" data-where="USB tab">
+  <h3>USB</h3>
+  <dl class="glossary">
+    <dt>Brightness (Offset)</dt><dd>Lifts the black level of the picture. 0 to 350, starting at 3.</dd>
+    <dt>USB Traffic (%)</dt><dd>How much of the USB connection the camera may use. 0 to 100, starting at 100.</dd>
+    <dt>High Speed</dt><dd>Faster readout with fewer brightness levels (10-bit). Starts off.</dd>
+    <dt>Hardware Bin</dt><dd>Does the binning on the sensor instead of in software. Starts off.</dd>
+    <dt>Mono Bin</dt><dd>Bins a colour camera to grey. Colour cameras only. Starts off.</dd>
+    <dt>Add Timestamp</dt><dd>Writes the time on the live picture, not on saved files. Starts off.</dd>
+    <dt>Flip</dt><dd>None, Horizontal, Vertical or Both. Starts at None.</dd>
+  </dl>
+</section>
+
+<section data-term id="adv-auto" data-where="Auto tab">
+  <h3>Auto</h3>
+  <p>Limits for the two <a href="#auto-mode">Auto</a> tick boxes in the main pane.</p>
+  <dl class="glossary">
+    <dt>Target Brightness</dt><dd>The average brightness Auto aims for, on a scale of 0 to 255. You can set 50 to 160; it starts at
+    100. Lower it if Auto saturates your droplets.</dd>
+    <dt>Max Gain Limit</dt><dd>The highest gain Auto may use. 0 to 600, starting at 300.</dd>
+    <dt>Max Exposure Limit</dt><dd>The longest exposure Auto may use: 1 to 1000 ms or 1 to 60 s. Starts at 100 ms.</dd>
+  </dl>
+</section>
+
+<section data-term id="adv-temp" data-where="Temp tab">
+  <h3>Temp</h3>
+  <p>The camera sensor's temperature in °C: <span class="ui">Initial</span>, <span class="ui">Current</span>, the
+  <span class="ui">Time</span> since monitoring began, and a plot. It updates every 2 seconds and shows "-" until the camera
+  reports.</p>
+  <div data-when><p>A warmer sensor gives noisier pictures. For a careful comparison, wait until the line is flat.</p></div>
+</section>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-setup">
+<h2>Setup and maintenance</h2>
+
+<section data-term id="load-plugin" data-where="Tools ▸ Manage Plugins…">
+  <h3>Load or unload the plugin</h3>
+  <p>The plugin has two groups. You need both.</p>
+  <ul class="uses">
+    <li><strong>Fluorescence UI (status/controls dock-pane + statusbar icon)</strong>: the panes, the status icon and the protocol
+    column.</li>
+    <li><strong>Fluorescence backend (board driver)</strong>: the part that talks to the light board.</li>
+  </ul>
+</section>
+
+<section data-term id="camera-driver" data-where="Help menu, Windows">
+  <h3>Camera driver</h3>
+  <p>Windows needs ZWO's ASI Camera Driver before it can use the camera.</p>
+  <div data-when><p>Once per computer. <span class="ui">Help ▸ Install Fluorescence Camera Driver (Windows)...</span> opens the
+  download page in your browser. Install the driver, then reconnect the camera.</p></div>
+  <div data-read><p>A notice called <span class="ui">ASI camera driver</span> appears at each launch until you tick <em>Don't show this
+  again</em>. It appears whether or not the driver is installed.</p></div>
+</section>
+
+<section data-term id="preferences" data-where="Edit ▸ Preferences ▸ Fluorescence Settings">
+  <h3>Preferences</h3>
+  <dl class="glossary">
+    <dt>Show the ASI camera driver notice at launch (Windows)</dt><dd>Brings the notice back after you dismissed it.</dd>
+    <dt>ASI Camera SDK Directory</dt><dd>The folder with ZWO's camera software library. It starts at the copy that comes with the
+    plugin. Leave it alone unless you were given another copy: with a wrong folder no ASI camera is listed. A change counts from the
+    next camera list refresh.</dd>
+    <dt>Warn when a lighting edit is staged because the stream is off</dt><dd>Shows the <span class="ui">Stream is off</span> message
+    when you switch the light on without the stream.</dd>
+  </dl>
+</section>
+
+<section data-term id="firmware" data-where="Tools ▸ Peripherals ▸ Fluorescence ▸ Upload Firmware...">
+  <h3>Upload Firmware</h3>
+  <p>Replaces the software on the light board itself. It also works while the board is disconnected in MicroDrop, so it can rescue a
+  board that does not answer.</p>
+  <div data-when><p>Only when you were given new firmware. Choose the folder in <span class="ui">Firmware</span>, or click
+  <i data-glyph="ICON_ARCHIVE" data-inline data-label="Select a firmware .zip bundle"></i> to pick a .zip. Leave
+  <span class="ui">Auto-detect port</span> on, click <span class="ui">Upload</span> and watch the log until it says
+  <em>Upload finished successfully.</em></p></div>
+  <div class="callout warn"><p>The board's storage is wiped before the upload unless <span class="ui">Skip format</span> is on. MicroDrop
+  copies the board's settings file first and puts it back afterwards, unless you switch on
+  <span class="ui">Upload config.json</span>. If the upload fails, read the log: the settings file may be missing from the
+  board.</p></div>
+  <div class="table-wrap">
+  <table class="small icons-table">
+    <thead><tr><th>Control</th><th>What it does</th><th>Starts at</th></tr></thead>
+    <tbody>
+      <tr><td><span class="ui">Single file</span></td><td>Uploads only this one file instead of the whole folder.</td><td>Empty</td></tr>
+      <tr><td><i data-glyph="ICON_AUTOMATION" data-inline data-label="On"></i><i data-glyph="ICON_USB" data-inline
+      data-label="Off"></i> <span class="ui">Auto-detect port</span></td><td>On: MicroDrop finds the board. Off: you choose the
+      <span class="ui">Port</span>.</td><td>On</td></tr>
+      <tr><td><i data-glyph="ICON_REFRESH" data-inline data-label="Re-scan serial ports"></i></td><td>Re-scan serial
+      ports.</td><td></td></tr>
+      <tr><td><span class="ui">Device ID</span></td><td>The connected board's own number, read from the board. With Auto-detect port on, only that
+      board is changed. With it off, the board on the chosen <span class="ui">Port</span> is changed, so check the port
+      first.</td><td>Read only</td></tr>
+      <tr><td><span class="ui">Upload config.json</span></td><td>Also overwrites the board's settings file.</td><td>Off</td></tr>
+      <tr><td><span class="ui">Skip format</span></td><td>Does not wipe the board's storage first.</td><td>Off</td></tr>
+      <tr><td><span class="ui">Reset after upload</span></td><td>Restarts the board at the end.</td><td>On</td></tr>
+      <tr><td><span class="ui">Dry run</span></td><td>Only writes in the log what would happen.</td><td>Off</td></tr>
+      <tr><td><span class="ui">Timeout (s)</span></td><td>Stops an upload that takes longer than this. 0 means no limit.</td><td>0</td></tr>
+      <tr><td><i data-glyph="ICON_DELETE" data-inline data-label="Clear the log"></i></td><td>Clear the log.</td><td></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-trouble">
+<h2>Troubleshooting</h2>
+<p class="intro">Messages are quoted as MicroDrop writes them. Some appear only in the log, not in a window.</p>
+
+<section data-term id="trouble-windows" data-where="windows and the pane">
+  <h3>What you see in a window or in the pane</h3>
+  <div class="table-wrap">
+  <table class="small">
+    <thead><tr><th>What you see</th><th>Why</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td>Grey light bulb; Light and Stream are greyed</td><td>The light board is not connected.</td><td>Check the USB cable, then
+      click the light bulb or use <span class="ui">Search Connection</span>.</td></tr>
+      <tr><td><strong>Stream is off</strong>: <em>The lighting change will apply when you start the stream.</em></td><td>You switched
+      the light on while the stream was off.</td><td>Click <span class="ui">Stream Off</span> to start the stream.</td></tr>
+      <tr><td><strong>Capture Failed</strong>: <em>The capture stopped before it finished: …</em></td><td>A manual capture had a problem.
+      The message gives the reason. Pictures saved before that are kept.</td><td>Look the reason up in
+      <a href="#trouble-log">the next table</a>.</td></tr>
+      <tr><td>No <span class="ui">ASI:</span> entry in the Camera list</td><td>The camera is not plugged in, its driver is missing, or
+      the SDK folder is wrong.</td><td>Install the <a href="#camera-driver">driver</a>, reconnect the camera and click
+      <i data-glyph="flip_camera_ios" data-inline data-label="Refresh Camera List"></i>. Check the
+      <a href="#preferences">SDK Directory</a>.</td></tr>
+      <tr><td>The camera is on but there is no live picture</td><td><span class="ui">Device View Camera Feed</span> is off, or the picture
+      is simply dark.</td><td>Tick it. Then switch the light on or raise the exposure.</td></tr>
+      <tr><td>The camera switches itself off</td><td>The camera reported an error, or was unplugged. The reason is in the log.</td><td>Look
+      it up in <a href="#trouble-log">the next table</a>.</td></tr>
+      <tr><td>Light On, but the LED is dark</td><td>The stream is off, Intensity is 0, or all mix shares are 0.</td><td>Check
+      these three in turn.</td></tr>
+      <tr><td><strong>Protocol error</strong>: <em>…could not show the ASI camera (no ASI camera is connected). The protocol was
+      stopped.</em></td><td>At least one step has a fluorescence capture, so the run needs the ASI camera. Parked captures count
+      too.</td><td>Connect the camera. To run without it, delete the fluorescence captures of all steps. Save a copy of the
+      protocol first.</td></tr>
+      <tr><td>The same message with <em>no reply within 10 s</em></td><td>The Device Viewer did not answer in time.</td><td>Choose the ASI
+      camera there by hand and check that it shows a picture. Then run again.</td></tr>
+      <tr><td><strong>Protocol error</strong> that names the Fluorescence column and says it timed out</td><td>The light board did not confirm
+      the light within 5 seconds, or no picture arrived.</td><td>Check the light bulb and the live picture. The wait for the light board can be
+      raised under Column Ack Wait Times in <span class="ui">Edit ▸ Preferences ▸ Protocol Settings</span>. Do not set it to 0: the
+      capture then fails at once.</td></tr>
+      <tr><td><strong>Capture Disabled</strong></td><td>The step has fluorescence captures, so its ordinary Capture cell is locked. It is still
+      ticked, so the ordinary picture is taken too.</td><td>To stop the ordinary picture, park the fluorescence captures, untick Capture, then
+      tick them again. See <a href="#capture-lock">The locked Capture cell</a>.</td></tr>
+      <tr><td><strong>Cannot upload</strong>: <em>Fix the following before uploading:</em></td><td>The firmware folder, zip or file was not
+      found, or no port is chosen.</td><td>Correct the listed items and click Upload again.</td></tr>
+      <tr><td><em>Upload FAILED (see the log above).</em></td><td>The upload stopped before the end.</td><td>Read the log in that window,
+      reconnect the board and try again.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section data-term id="trouble-log" data-where="Capture Failed window and the log">
+  <h3>You clicked capture and no picture appeared</h3>
+  <p>A manual capture that fails opens a window called <span class="ui">Capture Failed</span> with the reason. The log has the same
+  reason after <em>Capture burst failed:</em>. The messages marked “log only” do not open a window.</p>
+  <div class="table-wrap">
+  <table class="small">
+    <thead><tr><th>Message</th><th>Why</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td>(no message, nothing happens)</td><td>No row is selected, or every row is parked.</td><td>Select a row, or click its Run
+      icon.</td></tr>
+      <tr><td><em>no active camera feed</em></td><td>The ASI camera is not running.</td><td>Choose it in the Device Viewer and switch it
+      on.</td></tr>
+      <tr><td><em>LED apply not acknowledged for …</em></td><td>The light board did not confirm within 5 seconds.</td><td>Check the board's USB
+      cable and search again.</td></tr>
+      <tr><td><em>No new frame for … within …s</em></td><td>The camera delivered no picture in time.</td><td>Switch the camera off and on in
+      the Device Viewer. Check its cable.</td></tr>
+      <tr><td><em>Capture … skipped: the light board has no … channel (available: …)</em> (log only)</td><td>The capture was made for a board with other
+      channels. This can also happen in a run; the run goes on.</td><td>Select the row and pick a wavelength this board has.</td></tr>
+      <tr><td><em>ASI camera initialization error: …</em> (log only)</td><td>The camera could not be started.</td><td>Check the driver, reconnect the camera,
+      and close other programs that may use it.</td></tr>
+      <tr><td><em>ASI camera stopped providing frames</em> or <em>Camera disconnected!</em> (log only)</td><td>The connection to the camera was
+      lost.</td><td>Reconnect it, refresh the camera list and switch it on.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section data-term id="trouble-picture" data-where="saved pictures">
+  <h3>The picture is not what you expected</h3>
+  <div class="table-wrap">
+  <table class="small">
+    <thead><tr><th>What you see</th><th>Why</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td>Droplets are flat white</td><td>The picture is saturated.</td><td>Lower Exposure, Gain or Intensity.</td></tr>
+      <tr><td>Almost black</td><td>Too little light, or the wrong colour for the dye.</td><td>Raise Exposure first. Check the
+      Wavelength.</td></tr>
+      <tr><td>Grainy</td><td>High gain, or a warm sensor.</td><td>Lower Gain and raise Exposure. Try Binning 2x2.</td></tr>
+      <tr><td>Two equal captures differ in brightness</td><td>Auto was on, or you compared the viewing copies.</td><td>Switch Auto off and
+      measure the raw files.</td></tr>
+      <tr><td>File times are hours off</td><td>They are in UTC.</td><td>Nothing to fix.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+</section>
+
+<!-- ============================================================ -->
+<section data-part id="part-caveats">
+<h2>Caveats</h2>
+<div class="callout warn">
+<ul class="uses">
+  <li><strong>A selected row is live.</strong> Any change in the panel changes it. To prepare a new capture without touching a
+  row, add the new row first.</li>
+  <li><strong>Several selected steps all change</strong>, and their old chains are replaced.</li>
+  <li><strong>Free-mode chains are not saved.</strong> Attach them to a step and save the protocol.</li>
+  <li><strong>A run needs the ASI camera</strong> as soon as one step has a fluorescence capture, even a parked one.</li>
+  <li><strong>Auto makes pictures hard to compare.</strong> Use fixed exposure and gain for measurements.</li>
+  <li><strong>Saturated pixels cannot be repaired later.</strong> The lost brightness is not in the raw file either.</li>
+  <li><strong>The mix has no total limit.</strong> All LEDs at 100 % is accepted as you set it.</li>
+</ul>
+</div>
+</section>
+
+<section data-part id="part-glossary">
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt id="gl-binning">Binning</dt><dd>Joining neighbouring pixels into one larger pixel.</dd>
+  <dt id="gl-capture">Capture</dt><dd>One picture with its light and camera settings.</dd>
+  <dt id="gl-chain">Capture chain</dt><dd>A list of captures taken one after the other.</dd>
+  <dt id="gl-channel">Channel</dt><dd>One LED colour of the light board.</dd>
+  <dt id="gl-duty">Duty cycle</dt><dd>The share of time a fast-switched LED is on.</dd>
+  <dt id="gl-exposure">Exposure</dt><dd>How long the camera collects light for one picture.</dd>
+  <dt id="gl-fluorescence">Fluorescence</dt><dd>Glow of a dye that absorbs one colour of light and gives back another.</dd>
+  <dt id="gl-free">Free mode</dt><dd>Working with a chain that belongs to no protocol step.</dd>
+  <dt id="gl-gain">Gain</dt><dd>Amplification in the camera. It raises signal and noise alike.</dd>
+  <dt id="gl-parked">Parked</dt><dd>Kept in the chain but not taken.</dd>
+  <dt id="gl-raw">Raw file</dt><dd>The picture as the camera delivered it, without scaling for display.</dd>
+  <dt id="gl-saturated">Saturated</dt><dd>At the highest value a pixel can have. More light makes no difference.</dd>
+  <dt id="gl-ticked">Ticked</dt><dd>A capture whose Run icon is on, so it will be taken.</dd>
+  <dt id="gl-wavelength">Wavelength</dt><dd>The exact colour of light, in nanometres (nm).</dd>
+</dl>
+</section>
+
+<script>
+/* The standard channel list (fluorescence_controller LED_WAVELENGTHS). */
+var FL_CHANNELS = [
+  { name: "Blue (460 nm)", short: "B", color: "var(--blue)" },
+  { name: "Cyan (490 nm)", short: "C", color: "var(--teal)" },
+  { name: "Green (540 nm)", short: "G", color: "var(--ok)" },
+  { name: "Orange (600 nm)", short: "O", color: "var(--orange)" },
+  { name: "Red (630 nm)", short: "R", color: "var(--down)" },
+  { name: "Deep Red (660 nm)", short: "DR", color: "var(--purple)" }
+];
+
+/* capture_chain.sanitize_label */
+function flSanitize(text) {
+  var clean = text.replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/ /g, "_");
+  return clean || "capture";
+}
+
+/* ---------------- Light and Stream ---------------- */
+Tutorial.demo("gate", function (figure, T) {
+  var svg = figure.querySelector("svg"), log = figure.querySelector("ol.fl-log"), status = figure.querySelector(".status");
+  var lightButton = figure.querySelector('[data-act="light"]'), streamButton = figure.querySelector('[data-act="stream"]');
+  var captureButton = figure.querySelector('[data-act="capture"]'), slider = figure.querySelector("#fl-gate-int");
+  var light, stream, duty, sent, busy = null;
+
+  function send(line) { sent.push(line); if (sent.length > 6) { sent.shift(); } }
+
+  function intensity() { return +slider.value; }
+
+  function say(text, kind) { status.innerHTML = kind ? '<span class="' + kind + '">' + text + "</span>" : text; }
+
+  function button(node, on, label) {
+    node.textContent = label + (on ? " On" : " Off");
+    node.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
+  function draw() {
+    button(lightButton, light, "Light");
+    button(streamButton, stream, "Stream");
+    captureButton.disabled = busy !== null;
+    T.clear(svg);
+    T.el("rect", { x: 0, y: 0, width: 260, height: 130, rx: 6, class: "plotbg" }, svg);
+    if (duty > 0) {
+      T.el("path", { d: "M112 34H148L190 104H70Z", fill: "var(--blue)", "fill-opacity": (0.05 + duty / 100 * 0.45).toFixed(2) }, svg);
+    }
+    T.el("rect", { x: 108, y: 14, width: 44, height: 20, rx: 4, fill: duty > 0 ? "var(--blue)" : "var(--surface-2)", stroke: "var(--line)" }, svg);
+    T.el("ellipse", { cx: 130, cy: 104, rx: 34, ry: 13, fill: duty > 0 ? "var(--glow)" : "var(--muted)", "fill-opacity": duty > 0 ? (0.25 + duty / 100 * 0.75).toFixed(2) : 0.35 }, svg);
+    T.text(svg, 160, 28, duty > 0 ? "LED on, " + duty + " %" : "LED off");
+    log.innerHTML = sent.length ? sent.map(function (line) { return "<li>" + line + "</li>"; }).join("") : "<li>Nothing yet</li>";
+  }
+
+  function stopCapture() { if (busy !== null) { clearTimeout(busy); busy = null; } }
+
+  function reset() {
+    stopCapture();
+    light = false; stream = false; duty = 0; sent = [];
+    slider.value = 50;
+    refresh.refresh();
+    say("Both off, as after every start of MicroDrop.");
+    draw();
+  }
+
+  function finishCapture() {
+    busy = null;
+    duty = 0;
+    send("All LEDs off (capture done)");
+    if (light && stream) {
+      light = false;
+      say("Picture saved. The LED is off and the button is back to Light Off. Click it to switch the light on again.", "good");
+    } else {
+      say("Picture saved, and the LED is off again. " +
+        (light ? "Light On still waits for the stream." : "The capture did not need Light or Stream."), "good");
+    }
+    draw();
+  }
+
+  var refresh = T.bind(slider, function () {
+    if (light === undefined) { return; }
+    if (light && stream && busy === null) {
+      duty = intensity();
+      send("LED at " + duty + " %");
+      say("The LED follows the slider.", "good");
+    } else if (busy === null) {
+      say("The new intensity waits in the pane. Nothing was sent.");
+    }
+    draw();
+  }, function (value) { return value + " %"; });
+
+  figure.addEventListener("click", function (event) {
+    var act = event.target.getAttribute("data-act");
+    if (!act) { return; }
+    if (act === "reset") { reset(); return; }
+    if (busy !== null) { return; }
+
+    if (act === "light") {
+      light = !light;
+      if (!stream) {
+        say(light ? "Stream is off: The lighting change will apply when you start the stream." : "The waiting light was cancelled.", light ? "bad" : "");
+      } else if (light) {
+        duty = intensity();
+        send("LED at " + duty + " %, 40000 Hz");
+        say("The LED came on at once.", "good");
+      } else {
+        duty = 0;
+        send("All LEDs off");
+        say("The LED went off at once.");
+      }
+    } else if (act === "stream") {
+      stream = !stream;
+      if (stream) {
+        if (light) { duty = intensity(); }
+        send(light ? "LED at " + duty + " %, 40000 Hz" : "Frequency 40000 Hz");
+        say(light ? "The stream started and the waiting light came on." : "The board is listening. Now switch the light on.", "good");
+      } else {
+        light = false;
+        duty = 0;
+        send("All LEDs off");
+        say("Stopping the stream turned the LED off and set the button back to Light Off.");
+      }
+    } else if (act === "capture") {
+      duty = intensity();
+      send("LED at " + duty + " %, 40000 Hz, for a capture");
+      say("Light on, wait 0.2 s, take the picture…");
+      if (T.reduceMotion) { finishCapture(); return; }
+      busy = setTimeout(finishCapture, 1200);
+    }
+    draw();
+  });
+
+  reset();
+});
+
+/* ---------------- Multi-Channel Mix ---------------- */
+Tutorial.demo("mix", function (figure, T) {
+  var svg = figure.querySelector("svg"), status = figure.querySelector(".status"), holder = figure.querySelector(".fl-shares");
+  var master = figure.querySelector("#fl-mix-int");
+
+  FL_CHANNELS.forEach(function (channel, k) {
+    var label = document.createElement("label");
+    label.innerHTML = "<span>" + channel.name + '</span><input type="range" id="fl-mix-' + k + '" min="0" max="100" step="1" value="0" aria-label="Share of ' +
+      channel.name + '"><output for="fl-mix-' + k + '"></output>';
+    holder.appendChild(label);
+  });
+
+  var inputs = Array.prototype.slice.call(holder.querySelectorAll("input"));
+  inputs[0].value = 100;
+  inputs[2].value = 60;
+
+  /* The app's rule: intensity x share / 100, half rounded up. */
+  function duty(share) { return Math.floor((+master.value * share + 50) / 100); }
+
+  function draw() {
+    var x0 = 134, x1 = 460, cycles = 4, width = (x1 - x0) / cycles, lit = [], token = "Multi";
+    T.clear(svg);
+    FL_CHANNELS.forEach(function (channel, k) {
+      var share = +inputs[k].value, on = duty(share), y = 8 + k * 30;
+      T.text(svg, 4, y + 15, channel.name);
+      T.el("rect", { x: x0, y: y, width: x1 - x0, height: 20, class: "plotbg" }, svg);
+      for (var c = 0; c < cycles && on > 0; c++) {
+        T.el("rect", { x: x0 + c * width, y: y + 2, width: width * on / 100, height: 16, fill: channel.color }, svg);
+      }
+      T.text(svg, 516, y + 15, on + " %", { "text-anchor": "end", style: "fill:var(--ink);font-weight:600" });
+      if (on > 0) { lit.push(channel.name.split(" (")[0] + " " + on + " %"); }
+      if (share > 0) { token += "_" + channel.short + share; }
+    });
+    T.text(svg, x0, 192, "time →");
+    status.innerHTML = (lit.length ? "Lit: <strong>" + lit.join(", ") + "</strong>." : '<span class="bad">No LED is lit.</span>') +
+      " Label as the first row of a chain: <code>" + token + "_1</code>";
+  }
+
+  var bound = [T.bind(master, draw, function (value) { return value + " %"; })].concat(inputs.map(function (input) { return T.bind(input, draw); }));
+
+  figure.addEventListener("click", function (event) {
+    var act = event.target.getAttribute("data-act");
+    if (!act) { return; }
+    inputs.forEach(function (input, k) {
+      input.value = act === "all" ? 100 : k === 0 ? 100 : k === 2 && act === "two" ? 60 : 0;
+    });
+    bound.forEach(function (item) { item.refresh(); });
+  });
+
+  draw();
+});
+
+/* ---------------- Exposure, gain, saturation ---------------- */
+Tutorial.demo("exposure", function (figure, T) {
+  var svg = figure.querySelector("svg"), table = figure.querySelector("table"), status = figure.querySelector(".status");
+  var expInput = figure.querySelector("#fl-exp"), gainInput = figure.querySelector("#fl-gain"), ledInput = figure.querySelector("#fl-exp-int");
+  var autoExp = figure.querySelector("#fl-auto-exp"), autoGain = figure.querySelector("#fl-auto-gain");
+  var expOut = figure.querySelector('output[for="fl-exp"]'), gainOut = figure.querySelector('output[for="fl-gain"]');
+
+  /* Made-up droplets: glow per ms at 100 % light, as a fraction of a full pixel. */
+  var DROPS = [{ name: "A", at: 90, rate: 0.05 }, { name: "B", at: 260, rate: 0.02 }, { name: "C", at: 430, rate: 0.005 }];
+  var BACKGROUND = 0.0008, RADIUS = 46, COLUMNS = 260, TARGET = 100, TOLERANCE = 5, MAX_EXPOSURE = 100, MAX_GAIN = 300;
+  var noise = [], rand = T.random(11), start = null, current = null;
+
+  for (var k = 0; k < COLUMNS; k++) { noise.push(rand() + rand() + rand() - 1.5); }
+
+  function rateAt(x) {
+    for (var d = 0; d < DROPS.length; d++) { if (Math.abs(x - DROPS[d].at) <= RADIUS) { return DROPS[d].rate + BACKGROUND; } }
+    return BACKGROUND;
+  }
+
+  function factor(gain) { return Math.pow(10, gain / 200); }
+
+  function profile(exposure, gain) {
+    var led = +ledInput.value / 100, amplify = factor(gain), out = [];
+    for (var i = 0; i < COLUMNS; i++) {
+      var light = rateAt(i * 520 / COLUMNS) * led * exposure;
+      out.push(Math.max(0, Math.min(1, amplify * (light + noise[i] * (0.002 + 0.025 * Math.sqrt(light))))));
+    }
+    return out;
+  }
+
+  function average(values) { return values.reduce(function (a, b) { return a + b; }, 0) / values.length * 255; }
+
+  /* The app's Auto loop: one bounded step per frame, exposure first, then gain. */
+  function settle(exposure, gain) {
+    for (var step = 0; step < 60; step++) {
+      var mean = average(profile(exposure, gain));
+      if (Math.abs(mean - TARGET) <= TOLERANCE) { break; }
+      var ratio = Math.min(Math.max(TARGET / Math.max(mean, 1), 0.5), 2);
+      if (autoExp.checked) {
+        var nextExposure = Math.min(Math.max(exposure * ratio, 0.032), MAX_EXPOSURE);
+        if (Math.abs(nextExposure - exposure) > 0.0005) { exposure = nextExposure; continue; }
+      }
+      if (!autoGain.checked) { break; }
+      var change = Math.trunc(60 * Math.log2(ratio)) || (ratio > 1 ? 1 : -1);
+      var nextGain = Math.min(Math.max(gain + change, 0), MAX_GAIN);
+      if (nextGain === gain) { break; }
+      gain = nextGain;
+    }
+    return { exposure: exposure, gain: gain };
+  }
+
+  function ms(value) { return (value < 10 ? value.toFixed(1) : value.toFixed(0)) + " ms"; }
+
+  function level(drop, set) {
+    return Math.min(1, (drop.rate + BACKGROUND) * +ledInput.value / 100 * set.exposure * factor(set.gain));
+  }
+
+  function draw() {
+    var set = { exposure: Math.pow(10, +expInput.value), gain: +gainInput.value };
+    if (autoExp.checked || autoGain.checked) { set = settle(set.exposure, set.gain); }
+    current = set;
+    expInput.disabled = autoExp.checked;
+    gainInput.disabled = autoGain.checked;
+    expOut.textContent = ms(set.exposure);
+    gainOut.textContent = String(set.gain);
+
+    var values = profile(set.exposure, set.gain), levels = DROPS.map(function (drop) { return level(drop, set); });
+    var full = values.filter(function (v) { return v >= 1; }).length / COLUMNS * 100;
+
+    T.clear(svg);
+    values.forEach(function (v, i) {
+      var x = i * 2;
+      T.el("rect", { x: x, y: 0, width: 2.2, height: 70, fill: "var(--fl-dark)" }, svg);
+      T.el("rect", { x: x, y: 0, width: 2.2, height: 70, fill: v >= 1 ? "var(--fl-full)" : "var(--fl-glow)", "fill-opacity": v.toFixed(3) }, svg);
+    });
+    DROPS.forEach(function (drop) { T.text(svg, drop.at, 86, "Droplet " + drop.name, { "text-anchor": "middle" }); });
+    var xs = values.map(function (v, i) { return i * 2; });
+    var scales = T.plot(svg, { box: [0, 96, 520, 244], x: [0, 520], y: [0, 1.1], series: [{ xs: xs, ys: values, stroke: "var(--ok)", width: 1.5 }] });
+    var top = scales.sy(1);
+    T.el("line", { x1: 0, x2: 520, y1: top, y2: top, stroke: "var(--down)", "stroke-dasharray": "5 4" }, svg);
+    T.text(svg, 514, top + 14, "pixel full", { "text-anchor": "end", style: "fill:var(--down)" });
+
+    var now = { a: levels[0] * 100, c: levels[2] * 100, ratio: levels[2] > 0 ? levels[0] / levels[2] : NaN, full: full, mean: average(values) };
+    start = start || now;
+    T.readout(table, [
+      { label: "Droplet A, % of full", now: now.a, start: start.a, digits: 0, unit: "%" },
+      { label: "Droplet C, % of full", now: now.c, start: start.c, digits: 1, unit: "%" },
+      { label: "Ratio A to C (true value " + start.ratio.toFixed(1) + ")", now: now.ratio, start: start.ratio, digits: 1 },
+      { label: "Saturated part of the line", now: now.full, start: start.full, digits: 0, unit: "%" },
+      { label: "Average brightness (0 to 255)", now: now.mean, start: start.mean, digits: 0 }
+    ]);
+
+    var auto = autoExp.checked || autoGain.checked ? "Auto stopped at " + ms(set.exposure) + ", gain " + set.gain + ". " : "";
+    if (levels[0] >= 1) {
+      status.innerHTML = auto + '<span class="bad">Droplet A is saturated: its real brightness is lost.</span>';
+    } else if (levels[0] < 0.1) {
+      status.innerHTML = auto + '<span class="bad">Very dark: the faint droplet drowns in noise.</span>';
+    } else {
+      status.innerHTML = auto + '<span class="good">Usable: nothing is saturated, so droplets can be compared.</span>';
+    }
+  }
+
+  T.bind(ledInput, draw, function (value) { return value + " %"; });
+  /* The two outputs show Auto's result too, so draw() writes them last. */
+  [expInput, gainInput].forEach(function (input) { input.addEventListener("input", draw); });
+  /* Unticking Auto keeps the value it found, as the app does. */
+  autoExp.addEventListener("change", function () {
+    if (!autoExp.checked) { expInput.value = Math.log10(current.exposure); }
+    draw();
+  });
+  autoGain.addEventListener("change", function () {
+    if (!autoGain.checked) { gainInput.value = current.gain; }
+    draw();
+  });
+  draw();
+});
+
+/* ---------------- Capture chain and protocol step ---------------- */
+Tutorial.demo("chain", function (figure, T) {
+  var STEP = "Image", ID = "2", MAX_ROWS = 6;
+  var tag = figure.querySelector("#fl-ch-tag"), wavelength = figure.querySelector("#fl-ch-wl");
+  var body = figure.querySelector("table.fl-chain tbody"), log = figure.querySelector("ol.fl-log"), files = figure.querySelector("pre.fl-files");
+  var status = figure.querySelector(".status"), count = figure.querySelector('[data-cell="count"]'), lock = figure.querySelector('[data-cell="lock"]');
+  var phases = { start: figure.querySelector('[data-phase="start"]'), end: figure.querySelector('[data-phase="end"]') };
+  var rows, selected, panel, timer = null;
+
+  FL_CHANNELS.forEach(function (channel) {
+    var option = document.createElement("option");
+    option.textContent = channel.name;
+    wavelength.appendChild(option);
+  });
+
+  function act(name) { return figure.querySelector('[data-act="' + name + '"]'); }
+
+  function label(row, k) { return flSanitize([row.tag, row.wl, String(k + 1)].filter(Boolean).join("_")); }
+
+  function ticked() { return rows.filter(function (row) { return row.run; }); }
+
+  function stop() { if (timer !== null) { clearTimeout(timer); timer = null; } }
+
+  function clearRun() {
+    stop();
+    log.innerHTML = "<li>Press one of the two run buttons</li>";
+    files.textContent = "(none yet)";
+  }
+
+  /* Rows are buttons, so the table works from the keyboard. */
+  function draw(focus) {
+    tag.value = panel.tag;
+    wavelength.value = panel.wl;
+    ["start", "end"].forEach(function (phase) { phases[phase].setAttribute("aria-pressed", panel[phase] ? "true" : "false"); });
+    T.clear(body);
+
+    rows.forEach(function (row, k) {
+      var tr = document.createElement("tr"), name = document.createElement("td"), run = document.createElement("td");
+      var pick = document.createElement("button"), toggle = document.createElement("button");
+      tr.className = k === selected ? "sel" : "";
+      pick.type = toggle.type = "button";
+      pick.textContent = label(row, k);
+      pick.setAttribute("data-row", k);
+      pick.setAttribute("aria-pressed", k === selected ? "true" : "false");
+      toggle.setAttribute("data-run", k);
+      toggle.setAttribute("aria-label", label(row, k) + (row.run ? ": ticked, click to park" : ": parked, click to tick"));
+      toggle.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-' + (row.run ? "play_arrow" : "play_disabled") + '"/></svg>';
+      name.appendChild(pick);
+      run.appendChild(toggle);
+      tr.appendChild(name);
+      tr.appendChild(run);
+      body.appendChild(tr);
+    });
+
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="2">No captures</td></tr>'; }
+
+    var on = ticked().length;
+    count.textContent = !rows.length ? "" : on === rows.length ? String(on) : on + "/" + rows.length;
+    lock.textContent = on ? "locked" : "free";
+    act("add").disabled = rows.length >= MAX_ROWS;
+    act("remove").disabled = !rows.length;
+    act("up").disabled = act("down").disabled = selected < 0;
+
+    if (focus) { var node = body.querySelector(focus); if (node) { node.focus(); } }
+  }
+
+  function load(k) {
+    selected = k;
+    if (k >= 0) { panel = { tag: rows[k].tag, wl: rows[k].wl, start: rows[k].start, end: rows[k].end }; }
+  }
+
+  /* A panel edit changes the selected row, as in the app. */
+  function edit(change) {
+    Object.assign(panel, change);
+    if (selected >= 0) { Object.assign(rows[selected], change); }
+    clearRun();
+    status.textContent = selected >= 0 ? "The selected row changed with the panel." : "No row is selected: this is for the next capture you add.";
+  }
+
+  function capture(row) {
+    var name = label(row, rows.indexOf(row));
+    return { log: name + ": settings, light on, wait 0.2 s, picture", file: name };
+  }
+
+  function folder(name, shots) {
+    return name + "_<time>/\n" + shots.map(function (shot) { return "  " + shot.file + "_<time>.png\n"; }).join("") +
+      "  16bit_raw/\n" + shots.map(function (shot) { return "    " + shot.file + "_<time>_raw.png\n"; }).join("");
+  }
+
+  function burst(name, list) {
+    if (!list.length) { return []; }
+    var shots = list.map(capture);
+    return shots.map(function (shot) { return { log: shot.log }; }).concat([{ log: "All LEDs off", files: folder(name, shots) }]);
+  }
+
+  function play(events, done) {
+    var k = 0;
+    stop();
+    log.innerHTML = "";
+    files.textContent = "";
+
+    function next(animate) {
+      var event = events[k], item = document.createElement("li");
+      log.querySelectorAll("li.now").forEach(function (old) { old.classList.remove("now"); });
+      item.textContent = event.log;
+      if (animate) { item.className = "now"; }
+      log.appendChild(item);
+      if (event.files) { files.textContent += event.files; }
+      k += 1;
+    }
+
+    function finish() {
+      timer = null;
+      log.querySelectorAll("li.now").forEach(function (old) { old.classList.remove("now"); });
+      if (!files.textContent) { files.textContent = "(none)"; }
+      status.innerHTML = done;
+    }
+
+    if (T.reduceMotion) { while (k < events.length) { next(false); } finish(); return; }
+
+    status.textContent = "Running…";
+    (function tick() {
+      if (k >= events.length) { finish(); return; }
+      next(true);
+      timer = setTimeout(tick, 800);
+    })();
+  }
+
+  function runStep() {
+    var first = ticked().filter(function (row) { return row.start; }), last = ticked().filter(function (row) { return row.end; });
+    var total = first.length + last.length;
+    play([{ log: "Step 2 begins" }].concat(burst(STEP + "_start_" + ID, first), [{ log: "The step moves its droplets" }],
+      burst(STEP + "_end_" + ID, last), [{ log: "Step 2 is done" }]),
+      total ? '<span class="good">' + total + (total === 1 ? " picture" : " pictures") + " taken: " + first.length + " at Start, " + last.length + " at End.</span>" :
+        '<span class="bad">No ticked capture, so the step took no fluorescence picture.</span>');
+  }
+
+  function runManual() {
+    var list = ticked();
+    if (!list.length) { clearRun(); status.innerHTML = '<span class="bad">Every row is parked, so nothing happens.</span>'; return; }
+    play(burst(STEP + "_" + ID, list), '<span class="good">' + list.length + (list.length === 1 ? " picture" : " pictures") +
+      " taken now, once each. Start and End were ignored.</span>");
+  }
+
+  function reset() {
+    rows = [
+      { tag: "", wl: FL_CHANNELS[0].name, start: true, end: false, run: true },
+      { tag: "", wl: FL_CHANNELS[2].name, start: true, end: true, run: true }
+    ];
+    load(1);
+    clearRun();
+    status.textContent = "Two captures: blue at Start, green at Start and End.";
+    draw();
+  }
+
+  tag.addEventListener("input", function () {
+    var at = tag.selectionStart;
+    edit({ tag: tag.value });
+    draw();
+    tag.setSelectionRange(at, at);
+  });
+  wavelength.addEventListener("change", function () { edit({ wl: wavelength.value }); draw(); });
+
+  figure.addEventListener("click", function (event) {
+    var node = event.target.closest("button");
+    if (!node || !figure.contains(node)) { return; }
+
+    var phase = node.getAttribute("data-phase"), row = node.getAttribute("data-row"), run = node.getAttribute("data-run"), name = node.getAttribute("data-act");
+
+    if (phase) {
+      var change = { start: panel.start, end: panel.end };
+      change[phase] = !change[phase];
+      var swapped = !change.start && !change.end;
+      if (swapped) { change[phase === "start" ? "end" : "start"] = true; }
+      edit(change);
+      if (swapped) { status.textContent = "At least one stays on, so the other one came on."; }
+      draw();
+    } else if (row !== null) {
+      load(+row);
+      status.textContent = "This row's settings are now in the panel.";
+      draw('[data-row="' + row + '"]');
+    } else if (run !== null) {
+      rows[+run].run = !rows[+run].run;
+      clearRun();
+      status.textContent = rows[+run].run ? "Ticked: this capture will be taken." : "Parked: kept in the list, but skipped.";
+      draw('[data-run="' + run + '"]');
+    } else if (name === "add") {
+      rows.push({ tag: panel.tag, wl: panel.wl, start: panel.start, end: panel.end, run: true });
+      load(rows.length - 1);
+      clearRun();
+      status.textContent = "A copy of the panel's settings was added and selected.";
+      draw();
+    } else if (name === "remove") {
+      rows.splice(selected >= 0 ? selected : rows.length - 1, 1);
+      load(-1);
+      clearRun();
+      status.textContent = "One capture was deleted. The numbers in the labels follow the new order.";
+      draw();
+    } else if (name === "up" || name === "down") {
+      var to = selected + (name === "up" ? -1 : 1);
+      if (to < 0 || to >= rows.length) { return; }
+      var moved = rows.splice(selected, 1)[0];
+      rows.splice(to, 0, moved);
+      load(to);
+      clearRun();
+      status.textContent = "The order changed, and so did the numbers in the labels.";
+      draw();
+    } else if (name === "step") {
+      runStep();
+    } else if (name === "manual") {
+      runManual();
+    } else if (name === "reset") {
+      reset();
+    }
+  });
+
+  reset();
+});
+</script>
