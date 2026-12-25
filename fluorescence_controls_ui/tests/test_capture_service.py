@@ -536,6 +536,18 @@ def test_run_burst_empty_ticked_chain_still_turns_leds_off(
     assert off_calls == [(ALL_LEDS_OFF, "")]
 
 
+def test_run_burst_without_a_folder_still_turns_leds_off(off_calls, monkeypatch):
+    def fail(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(capture_service, "burst_folder", fail)
+
+    with pytest.raises(OSError, match="disk full"):
+        capture_service.run_burst([_entry("A")])
+
+    assert off_calls == [(ALL_LEDS_OFF, "")]
+
+
 def test_run_burst_timeout_raises_and_still_turns_leds_off(
     experiment_dir, frozen_time, run_feed, off_calls, sync_gui, monkeypatch
 ):

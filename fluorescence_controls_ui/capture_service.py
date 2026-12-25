@@ -382,9 +382,9 @@ def run_burst(
     thread, so the lead-time sleep never blocks the GUI. ALL_LEDS_OFF
     always fires on the way out — even on error/timeout — so a failed
     burst can never leave a light on."""
-    folder = burst_folder(step_desc, dotted_id)
-
     try:
+        folder = burst_folder(step_desc, dotted_id)
+
         for entry in on_board(ticked(entries)):
             apply_camera_settings(entry)
             arm_applied()
