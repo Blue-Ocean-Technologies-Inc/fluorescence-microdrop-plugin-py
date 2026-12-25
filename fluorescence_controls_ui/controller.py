@@ -105,7 +105,9 @@ class FluorescenceControlsController(BaseStatusController):
     stash).
 
     Live-command gating: edits publish only while the stream is on AND
-    the light is on AND idle (``_live()``). Wavelength switches publish
+    the light is on AND idle (``_live()``). A capture burst from the pane is
+    not idle: edits made during it are staged and the light, if wanted, is
+    lit when it ends (``_burst_finished``). Wavelength switches publish
     ONE exclusive set_led request — the backend runs the legacy off->on
     sequence atomically (two pub/sub messages would have no ordering
     guarantee). For the same reason a request that lights a channel carries
@@ -141,10 +143,6 @@ class FluorescenceControlsController(BaseStatusController):
     #: Guards the panel<->row live binding against write-back loops while
     #: a row selection is loading its values into the panel traits.
     _loading_row = Bool(False)
-
-    #: Turning the light toggle off sends nothing: a starting burst takes the
-    #: LEDs over and turns them off itself.
-    _burst_takes_leds = Bool(False)
 
     #: monotonic() of the last attached-chain push — the reference point
     #: for SELF_EDIT_ECHO_WINDOW_S.
@@ -245,6 +243,7 @@ class FluorescenceControlsController(BaseStatusController):
             self.model.stream_active
             and self.model.light_on
             and not self.model.protocol_running
+            and not self.model.burst_running
             and not self._loading_row
         )
 
@@ -286,9 +285,14 @@ class FluorescenceControlsController(BaseStatusController):
             if event.new:
                 self.model.stream_off_edit_warning = True
             return
+
+        # Staged: `_burst_finished` lights a light still wanted.
+        if self.model.burst_running:
+            return
+
         if event.new:
             self._publish_lighting()
-        elif not self._burst_takes_leds:
+        else:
             self._publish(ALL_LEDS_OFF, {})
 
     # ------------------------------------------------------------------ #
@@ -299,9 +303,17 @@ class FluorescenceControlsController(BaseStatusController):
         """Starting re-asserts the staged lighting state: the light as one
         exclusive off->on set at the set's frequency if staged on, else the
         frequency alone. Stopping turns the lights out and forces the light toggle off
-        — the board is silent while the stream is off."""
+        — the board is silent while the stream is off. During a capture burst
+        nothing is sent: the burst turns the LEDs off itself when it ends."""
         if self.model.protocol_running:
             return
+
+        if self.model.burst_running:
+            if not event.new:
+                self.model.light_on = False
+
+            return
+
         if event.new:
             if self.model.light_on:
                 self._publish_lighting(exclusive=True)
@@ -991,7 +1003,12 @@ class FluorescenceControlsController(BaseStatusController):
         backstops an attached step whose broadcast lacked those cells.
         ``capture_service`` needs the camera stack, so the import stays
         lazily deferred inside this method — never at module load time
-        (also what keeps it mockable via sys.modules in tests)."""
+        (also what keeps it mockable via sys.modules in tests).
+
+        Refused while another burst runs: both would drive the same LEDs."""
+        if self.model.burst_running:
+            return
+
         from fluorescence_controls_ui import capture_service
 
         step_desc = self.model.attached_step_desc or None
@@ -1012,24 +1029,30 @@ class FluorescenceControlsController(BaseStatusController):
 
             GUI.invoke_later(self._burst_finished, failure)
 
-        if self.model.stream_active:
+        light_was_on = self.model.light_on
+        self.model.burst_running = True
+
+        try:
             # The burst drives the LEDs from here and ends with all of them
             # off. No off request: unordered, it could put out the burst's
             # first LED. With the stream off the toggle is only staged and
             # keeps its state.
-            self._burst_takes_leds = True
-
-            try:
+            if self.model.stream_active:
                 self.model.light_on = False
-            finally:
-                self._burst_takes_leds = False
 
-        threading.Thread(target=_run, daemon=True).start()
+            threading.Thread(target=_run, daemon=True).start()
+        except Exception as e:
+            logger.error(f"Capture burst could not start: {e}")
+            # Nothing reached the board: the light is as it was.
+            self.model.light_on = light_was_on
+            self._burst_finished(str(e) or type(e).__name__)
 
     def _burst_finished(self, failure):
         """GUI thread, after a burst: it left every LED off, so a light the
-        user turned on meanwhile is lit again (a protocol started meanwhile
-        drives the LEDs itself), and a ``failure`` reason is shown."""
+        user turned on meanwhile is lit with the panel's current settings (a
+        protocol started meanwhile drives the LEDs itself), and a
+        ``failure`` reason is shown."""
+        self.model.burst_running = False
         light_wanted = self.model.stream_active and self.model.light_on
 
         if light_wanted and not self.model.protocol_running:

@@ -11,7 +11,7 @@
 """Hardware-free tests for the burst capture service (issue #6, Task 6):
 the active-feed registry on `AsiCameraFeed`, the applied-ack Event,
 `burst_folder` naming, and `run_burst`'s per-entry apply/publish/wait/save
-sequence — including the finally-block ALL_LEDS_OFF on both the happy and
+sequence — including the finally-block LEDs off on both the happy and
 timeout paths.
 
 No real ASI hardware anywhere: `ASIVideoThread` is replaced with a fake
@@ -40,7 +40,6 @@ from pyface.qt.QtGui import QImageReader
 # Microdrop package imports.
 import fluorescence_controls_ui
 from fluorescence_controller.consts import (
-    ALL_LEDS_OFF,
     LED_WAVELENGTHS,
     MULTI_CHANNEL,
 )
@@ -464,7 +463,9 @@ def publish_recorder(monkeypatch):
     auto-acks each one (like the backend would after settling)."""
     calls = []
 
-    def fake_publish(*, light_on, led, duty, frequency, settle_s, **kw):
+    def fake_publish(
+        *, light_on, frequency, settle_s, led=None, duty=None, intensities=None
+    ):
         calls.append(
             dict(
                 light_on=light_on,
@@ -483,17 +484,6 @@ def publish_recorder(monkeypatch):
 
 
 @pytest.fixture
-def off_calls(monkeypatch):
-    calls = []
-    monkeypatch.setattr(
-        capture_service,
-        "publish_message",
-        lambda topic, message: calls.append((topic, message)),
-    )
-    return calls
-
-
-@pytest.fixture
 def sync_gui(monkeypatch):
     monkeypatch.setattr(
         capture_service.GUI,
@@ -503,7 +493,7 @@ def sync_gui(monkeypatch):
 
 
 def test_run_burst_happy_path_saves_only_ticked_entries(
-    experiment_dir, frozen_time, run_feed, publish_recorder, off_calls, sync_gui
+    experiment_dir, frozen_time, run_feed, publish_recorder, sync_gui
 ):
     entries = [
         _entry("A"),
@@ -512,7 +502,7 @@ def test_run_burst_happy_path_saves_only_ticked_entries(
     folder = capture_service.run_burst(entries, step_desc="My Step", dotted_id="1.1")
 
     assert folder.name.startswith("My_Step_1.1_")
-    assert len(publish_recorder) == 1
+    assert [call["light_on"] for call in publish_recorder] == [True, False]
     assert publish_recorder[0]["led"] == entries[0].led_index
     assert publish_recorder[0]["duty"] == entries[0].intensity
     assert publish_recorder[0]["frequency"] == entries[0].frequency
@@ -524,19 +514,16 @@ def test_run_burst_happy_path_saves_only_ticked_entries(
     assert not list((folder / "16bit_raw").glob("B_*_raw.png"))
     assert not list(folder.rglob(f"*{CAPTURE_PARTIAL_SUFFIX}"))
 
-    assert off_calls == [(ALL_LEDS_OFF, "")]
-
 
 def test_run_burst_empty_ticked_chain_still_turns_leds_off(
-    experiment_dir, frozen_time, run_feed, publish_recorder, off_calls, sync_gui
+    experiment_dir, frozen_time, run_feed, publish_recorder, sync_gui
 ):
     entries = [_entry("A", run=False)]
     capture_service.run_burst(entries, step_desc=None, dotted_id=None)
-    assert publish_recorder == []
-    assert off_calls == [(ALL_LEDS_OFF, "")]
+    assert [call["light_on"] for call in publish_recorder] == [False]
 
 
-def test_run_burst_without_a_folder_still_turns_leds_off(off_calls, monkeypatch):
+def test_run_burst_without_a_folder_still_turns_leds_off(publish_recorder, monkeypatch):
     def fail(*args):
         raise OSError("disk full")
 
@@ -545,11 +532,11 @@ def test_run_burst_without_a_folder_still_turns_leds_off(off_calls, monkeypatch)
     with pytest.raises(OSError, match="disk full"):
         capture_service.run_burst([_entry("A")])
 
-    assert off_calls == [(ALL_LEDS_OFF, "")]
+    assert [call["light_on"] for call in publish_recorder] == [False]
 
 
 def test_run_burst_timeout_raises_and_still_turns_leds_off(
-    experiment_dir, frozen_time, run_feed, off_calls, sync_gui, monkeypatch
+    experiment_dir, frozen_time, run_feed, sync_gui, monkeypatch
 ):
     # Publisher that never acks -> wait_applied must time out.
     calls = []
@@ -566,8 +553,40 @@ def test_run_burst_timeout_raises_and_still_turns_leds_off(
             entries, step_desc=None, dotted_id=None, applied_timeout=0.05
         )
 
-    assert len(calls) == 1
-    assert off_calls == [(ALL_LEDS_OFF, "")]
+    assert [call["light_on"] for call in calls] == [True, False]
+
+
+def test_run_burst_returns_only_after_the_leds_off_ack(
+    experiment_dir, frozen_time, run_feed, publish_recorder, sync_gui, monkeypatch
+):
+    """The pane relights once run_burst returns: an off still on its way
+    then could put that light out."""
+    waited_for = []
+
+    def wait_applied(timeout):
+        waited_for.append(publish_recorder[-1]["light_on"])
+
+        return True
+
+    monkeypatch.setattr(capture_service, "wait_applied", wait_applied)
+
+    capture_service.run_burst([_entry("A")])
+
+    assert waited_for == [True, False]
+
+
+def test_run_burst_without_the_leds_off_ack_keeps_its_captures(
+    experiment_dir, frozen_time, run_feed, publish_recorder, sync_gui, monkeypatch
+):
+    monkeypatch.setattr(
+        capture_service,
+        "wait_applied",
+        lambda timeout: publish_recorder[-1]["light_on"],
+    )
+
+    folder = capture_service.run_burst([_entry("A")])
+
+    assert list(folder.glob("A_*.png"))
 
 
 @pytest.fixture
@@ -597,7 +616,7 @@ def capture_order(monkeypatch):
 
 
 def test_run_burst_waits_camera_lead_time_after_the_ack_before_the_grab(
-    experiment_dir, frozen_time, publish_recorder, off_calls, sync_gui, capture_order
+    experiment_dir, frozen_time, publish_recorder, sync_gui, capture_order
 ):
     entries = [_entry("A", camera_lead_time_ms=2000), _entry("B")]
 
@@ -610,6 +629,8 @@ def test_run_burst_waits_camera_lead_time_after_the_ack_before_the_grab(
         ("grab", "A"),
         "ack",
         ("grab", "B"),
+        # The LEDs off.
+        "ack",
     ]
 
 
@@ -648,7 +669,6 @@ def test_run_burst_embeds_capture_metadata_in_both_pngs(
     frozen_time,
     run_feed,
     publish_recorder,
-    off_calls,
     sync_gui,
     monkeypatch,
 ):
@@ -689,7 +709,7 @@ def test_run_burst_embeds_capture_metadata_in_both_pngs(
 
 
 def test_raw_capture_with_metadata_still_loads_pixel_identical(
-    experiment_dir, frozen_time, run_feed, publish_recorder, off_calls, sync_gui
+    experiment_dir, frozen_time, run_feed, publish_recorder, sync_gui
 ):
     folder = capture_service.run_burst([_entry("A")])
 

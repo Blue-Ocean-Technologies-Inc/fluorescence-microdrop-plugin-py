@@ -249,6 +249,9 @@ chain_table_editor = TableEditor(
     show_row_labels=True,
 )
 
+#: The capture buttons grey out while anything else drives the LEDs.
+CAPTURE_ENABLED_WHEN = "connected and not protocol_running and not burst_running"
+
 # Glyph buttons above the table (route run_controls parity; IconButtonEditor
 # because — unlike the DV sidebar — this pane gets no ancestor QSS that
 # maps QPushButton text into the icon font). Add seeds a new row from the
@@ -299,14 +302,14 @@ chain_group = VGroup(
                     glyph="photo_camera",
                     tooltip="Capture the selected row now (ticked or not)",
                 ),
-                enabled_when="connected and not protocol_running",
+                enabled_when=CAPTURE_ENABLED_WHEN,
             ),
             UItem(
                 "run_capture_button",
                 editor=IconButtonEditor(
                     glyph="play_circle", tooltip="Run the ticked captures now"
                 ),
-                enabled_when="connected and not protocol_running",
+                enabled_when=CAPTURE_ENABLED_WHEN,
             ),
         ),
     ),
