@@ -46,7 +46,7 @@ known-first-party = [
     "manual_controls", "message_router", "microdrop_application",
     "microdrop_status_bar", "peripheral_device_controller_base",
     "pluggable_protocol_tree", "plugin_management",
-    "template_status_and_controls",
+    "template_status_and_controls", "user_help_plugin",
 ]
 
 [lint.isort.sections]
