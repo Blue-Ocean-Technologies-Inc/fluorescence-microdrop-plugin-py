@@ -100,7 +100,7 @@ def test_light_on_drives_the_led(published):
     controller, model = _live_controller()
     published.clear()  # drop the stream-start SET_LED_FREQUENCY
     model.light_on = True
-    assert published == [(SET_LED, {"led": 0, "duty": 50})]
+    assert published == [(SET_LED, {"led": 0, "duty": 50, "frequency": 40000})]
 
 
 def test_light_off_is_all_leds_off(published):
@@ -162,6 +162,18 @@ def test_live_edits_gated_off_during_protocol_run(published):
     assert published == []
 
 
+def test_stream_start_lights_a_staged_light_at_its_frequency(published):
+    controller, model = _controller()
+    model.trait_set(light_on=True, frequency=1000)
+    published.clear()
+
+    model.stream_active = True
+
+    assert published == [
+        (SET_LED, {"led": 0, "duty": 50, "frequency": 1000, "exclusive": True})
+    ]
+
+
 # --- wavelength switch = ONE exclusive request ----------------------------------------
 
 
@@ -170,7 +182,9 @@ def test_wavelength_switch_is_single_exclusive_request(published):
     model.light_on = True
     published.clear()
     model.wavelength = LED_WAVELENGTHS[4]  # Red (630 nm)
-    assert published == [(SET_LED, {"led": 4, "duty": 50, "exclusive": True})]
+    assert published == [
+        (SET_LED, {"led": 4, "duty": 50, "frequency": 40000, "exclusive": True})
+    ]
 
 
 def test_wavelength_switch_staged_while_off(published):
@@ -281,8 +295,34 @@ def test_row_selection_loads_panel_and_drives_led(published):
     assert model.image_tag == "Cy5"
     assert model.wavelength == LED_WAVELENGTHS[3]
     assert model.intensity == 80
-    # The row's already-updated duty rides the exclusive wavelength publish.
-    assert (SET_LED, {"led": 3, "duty": 80, "exclusive": True}) in published
+    # One request with the whole row: nothing goes to the LED being left.
+    assert published == [
+        (SET_LED, {"led": 3, "duty": 80, "frequency": 1234, "exclusive": True})
+    ]
+
+
+def test_row_on_the_lit_wavelength_relights_without_an_off(published):
+    controller, model = _live_controller()
+    row = FluorescenceChainRow(
+        wavelength=model.wavelength, intensity=80, frequency=1234
+    )
+    model.chain_rows = [row]
+    model.light_on = True
+    published.clear()
+
+    model.chain_selection = row
+
+    assert published == [(SET_LED, {"led": 0, "duty": 80, "frequency": 1234})]
+
+
+def test_adding_the_panel_as_a_row_sends_the_board_nothing(published):
+    controller, model = _live_controller()
+    model.light_on = True
+    published.clear()
+
+    controller.add_capture()
+
+    assert published == []
 
 
 def test_panel_edit_writes_back_into_selected_row_and_pushes(monkeypatch):
@@ -416,6 +456,22 @@ def sync_thread(monkeypatch):
     monkeypatch.setattr(
         controller_mod, "threading", types.SimpleNamespace(Thread=_SyncThread)
     )
+    monkeypatch.setattr(
+        controller_mod,
+        "GUI",
+        types.SimpleNamespace(invoke_later=lambda call, *args: call(*args)),
+    )
+
+
+@pytest.fixture
+def shown_errors(monkeypatch):
+    messages = []
+    monkeypatch.setattr(
+        controller_mod,
+        "error",
+        lambda parent, message, title: messages.append(message),
+    )
+    return messages
 
 
 @pytest.fixture
@@ -452,6 +508,49 @@ def test_run_capture_calls_run_burst_on_ticked_entries(
     assert [e.label for e in fake_capture_service[0]["entries"]] == ["A"]
     assert fake_capture_service[0]["step_desc"] is None  # free mode
     assert fake_capture_service[0]["dotted_id"] is None
+
+
+def test_the_light_toggle_follows_the_leds_off_after_a_burst(
+    sync_thread, fake_capture_service, shown_errors, published
+):
+    controller, model = _live_controller()
+    model.light_on = True
+    model.chain_rows = [FluorescenceChainRow(label="A", run=True)]
+
+    controller.run_capture()
+
+    assert model.light_on is False
+    assert shown_errors == []
+
+
+def test_a_burst_with_the_stream_off_keeps_the_staged_light(
+    sync_thread, fake_capture_service
+):
+    controller, model = _controller()
+    model.light_on = True
+    model.chain_rows = [FluorescenceChainRow(label="A", run=True)]
+
+    controller.run_capture()
+
+    assert model.light_on is True
+
+
+def test_a_failed_burst_tells_the_user_and_resets_the_light(
+    sync_thread, fake_capture_service, shown_errors, published
+):
+    def fail(entries, **kwargs):
+        raise RuntimeError("no active camera feed")
+
+    fluorescence_controls_ui.capture_service.run_burst = fail
+    controller, model = _live_controller()
+    model.light_on = True
+    model.chain_rows = [FluorescenceChainRow(label="A", run=True)]
+
+    controller.run_capture()
+
+    [message] = shown_errors
+    assert "no active camera feed" in message
+    assert model.light_on is False
 
 
 def test_run_capture_noop_when_no_ticked_entries(fake_capture_service):

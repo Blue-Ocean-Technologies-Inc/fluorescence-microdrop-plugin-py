@@ -138,13 +138,14 @@ def published(monkeypatch):
     return sink
 
 
-def _mix(**duties):
-    """The expected set_led_intensities payload: listed duties, others 0."""
+def _mix(frequency=None, **duties):
+    """The expected set_led_intensities payload: listed duties, others 0;
+    ``frequency`` only when the request lights the mix."""
     intensities = {str(index): 0 for index in range(len(LED_WAVELENGTHS))}
     intensities.update(
         {key.removeprefix("led_"): value for key, value in duties.items()}
     )
-    return (SET_LED_INTENSITIES, {"intensities": intensities})
+    return (SET_LED_INTENSITIES, {"intensities": intensities, "frequency": frequency})
 
 
 @pytest.fixture
@@ -167,7 +168,7 @@ def lit(controller, model, published):
 def test_single_to_multi_lights_the_mix(lit, model, published):
     model.wavelength = MULTI_CHANNEL
 
-    assert published == [_mix(led_0=80, led_2=40)]
+    assert published == [_mix(frequency=model.frequency, led_0=80, led_2=40)]
 
 
 def test_multi_to_single_is_one_exclusive_set_led(lit, model, published):
@@ -176,7 +177,17 @@ def test_multi_to_single_is_one_exclusive_set_led(lit, model, published):
 
     model.wavelength = LED_WAVELENGTHS[3]
 
-    assert published == [(SET_LED, {"led": 3, "duty": 80, "exclusive": True})]
+    assert published == [
+        (
+            SET_LED,
+            {
+                "led": 3,
+                "duty": 80,
+                "frequency": model.frequency,
+                "exclusive": True,
+            },
+        )
+    ]
 
 
 def test_intensity_zero_turns_the_whole_mix_off(lit, model, published):
@@ -203,17 +214,27 @@ def test_proportion_edit_is_silent_in_single_channel_mode(lit, model, published)
     assert published == []
 
 
-def test_stream_start_sets_every_frequency_then_the_mix(controller, model, published):
+def test_stream_start_lights_the_mix_at_its_frequency(controller, model, published):
     model.trait_set(wavelength=MULTI_CHANNEL, led_proportion_1=100, light_on=True)
     published.clear()
 
     model.stream_active = True
 
-    frequencies = [
+    assert published == [_mix(frequency=model.frequency, led_1=model.intensity)]
+
+
+def test_stream_start_with_the_light_off_sets_every_frequency(
+    controller, model, published
+):
+    model.wavelength = MULTI_CHANNEL
+    published.clear()
+
+    model.stream_active = True
+
+    assert published == [
         (SET_LED_FREQUENCY, {"led": led, "frequency": model.frequency})
         for led in range(len(LED_WAVELENGTHS))
     ]
-    assert published == [*frequencies, _mix(led_1=model.intensity)]
 
 
 def test_switching_the_selected_row_to_multi_gives_it_the_shares(controller, model):
@@ -301,7 +322,7 @@ def test_mix_row_click_while_lit_lights_the_rows_mix(lit, model, published):
 
     model.chain_selection = row
 
-    assert published[-1] == _mix(led_1=50)
+    assert published == [_mix(frequency=row.frequency, led_1=50)]
 
 
 # --- following the connected board's channel names ----------------------------------

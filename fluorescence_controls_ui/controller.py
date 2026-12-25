@@ -14,6 +14,7 @@ import threading
 import time
 
 # Enthought library imports.
+from pyface.api import GUI
 from traits.api import Any, Bool, observe
 
 # Microdrop package imports.
@@ -26,7 +27,7 @@ from fluorescence_protocol_controls.capture_chain import (
     ticked,
 )
 from fluorescence_protocol_controls.consts import FLUORESCENCE_CHAIN_COLUMN_ID
-from microdrop_application.dialogs.pyface_wrapper import YES, choose, confirm
+from microdrop_application.dialogs.pyface_wrapper import YES, choose, confirm, error
 from pluggable_protocol_tree.consts import (
     protocol_tree_add_step_publisher,
     protocol_tree_set_cell_publisher,
@@ -107,7 +108,9 @@ class FluorescenceControlsController(BaseStatusController):
     the light is on AND idle (``_live()``). Wavelength switches publish
     ONE exclusive set_led request — the backend runs the legacy off->on
     sequence atomically (two pub/sub messages would have no ordering
-    guarantee).
+    guarantee). For the same reason a request that lights a channel carries
+    its frequency, and loading a chain row sends one request at the end
+    instead of one per param.
 
     Multi-Channel lights a mix (every channel at intensity x its
     proportion) as one set_led_intensities request. Like any wavelength it
@@ -187,24 +190,40 @@ class FluorescenceControlsController(BaseStatusController):
     def _publish(topic, payload):
         publish_message(message=json.dumps(payload), topic=topic)
 
-    def _active_led_payload(self, exclusive=False):
-        """The single LED/camera param set's LED, as a set_led payload."""
-        payload = {"led": self.model.led_index, "duty": self.model.intensity}
-        if exclusive:
-            payload["exclusive"] = True
-        return payload
-
-    def _publish_mix(self):
-        """Drive every channel at its share of the intensity knob."""
-        set_led_intensities_publisher.publish(intensities=self.model.led_intensities())
+    def _publish_duty(self):
+        """Re-send the duty of the channels already lit: every channel at its
+        share of the intensity knob in Multi-Channel mode, or the one LED."""
+        if self.model.multi_channel:
+            set_led_intensities_publisher.publish(
+                intensities=self.model.led_intensities()
+            )
+        else:
+            self._publish(
+                SET_LED, {"led": self.model.led_index, "duty": self.model.intensity}
+            )
 
     def _publish_lighting(self, exclusive=False):
-        """Light the panel's selection: the Multi-Channel mix (which lists
-        every channel, so it needs no off first), or the one LED."""
+        """Light the panel's selection at its frequency, in one request: the
+        Multi-Channel mix (which lists every channel, so it needs no off
+        first), or the one LED."""
         if self.model.multi_channel:
-            self._publish_mix()
-        else:
-            self._publish(SET_LED, self._active_led_payload(exclusive=exclusive))
+            set_led_intensities_publisher.publish(
+                intensities=self.model.led_intensities(),
+                frequency=self.model.frequency,
+            )
+
+            return
+
+        payload = {
+            "led": self.model.led_index,
+            "duty": self.model.intensity,
+            "frequency": self.model.frequency,
+        }
+
+        if exclusive:
+            payload["exclusive"] = True
+
+        self._publish(SET_LED, payload)
 
     def _publish_frequency(self, frequency):
         """The PWM frequency of the panel's LED — every channel in
@@ -222,6 +241,18 @@ class FluorescenceControlsController(BaseStatusController):
             self.model.stream_active
             and self.model.light_on
             and not self.model.protocol_running
+            and not self._loading_row
+        )
+
+    def _lighting_params(self):
+        """What the panel would light: a change means the board is behind."""
+        shares = self.model.led_proportions() if self.model.multi_channel else {}
+
+        return (
+            self.model.wavelength,
+            self.model.intensity,
+            self.model.frequency,
+            shares,
         )
 
     # ------------------------------------------------------------------ #
@@ -261,17 +292,17 @@ class FluorescenceControlsController(BaseStatusController):
     # ------------------------------------------------------------------ #
     @observe("model:stream_active")
     def _stream_toggled(self, event):
-        """Starting re-asserts the staged lighting state: the set's
-        frequency, then the light as one exclusive off->on set if staged
-        on. Stopping turns the lights out and forces the light toggle off
+        """Starting re-asserts the staged lighting state: the light as one
+        exclusive off->on set at the set's frequency if staged on, else the
+        frequency alone. Stopping turns the lights out and forces the light toggle off
         — the board is silent while the stream is off."""
         if self.model.protocol_running:
             return
         if event.new:
-            self._publish_frequency(self.model.frequency)
-
             if self.model.light_on:
                 self._publish_lighting(exclusive=True)
+            else:
+                self._publish_frequency(self.model.frequency)
         else:
             # Forcing the toggle off is a stream-session action; one
             # explicit all-off silences the board (the light toggle
@@ -285,7 +316,7 @@ class FluorescenceControlsController(BaseStatusController):
     @observe("model:intensity")
     def _intensity_changed(self, event):
         if self._live():
-            self._publish_lighting()
+            self._publish_duty()
 
     @observe(f"model:{LED_PROPORTION_TRAITS_EXPRESSION}")
     def _proportion_changed(self, event):
@@ -295,7 +326,7 @@ class FluorescenceControlsController(BaseStatusController):
             return
 
         if self._live():
-            self._publish_mix()
+            self._publish_duty()
 
         if not self._loading_row and self.model.chain_selection is not None:
             self.model.chain_selection.proportions = self.model.led_proportions()
@@ -431,15 +462,17 @@ class FluorescenceControlsController(BaseStatusController):
     # ------------------------------------------------------------------ #
     @observe("model:chain_selection")
     def _load_selected_row(self, event):
-        """A row click loads its params into the panel. `wavelength` is
-        set LAST so its exclusive SET_LED publish (below) carries the
-        row's already-updated intensity — that firing IS the
-        row-click-drives-LED rule."""
+        """A row click loads its params into the panel, then drives the LED
+        live with one request holding all of them (`_loading_row` keeps the
+        single-param observers quiet: they would first apply the row's
+        intensity and frequency to the LED being switched off)."""
         row = event.new
         if row is None:
             return
 
+        lit_params = self._lighting_params()
         self._loading_row = True
+
         try:
             self.model.image_tag = row.image_tag
             # Start then End: for every valid row/panel pair the only
@@ -478,6 +511,9 @@ class FluorescenceControlsController(BaseStatusController):
                 )
         finally:
             self._loading_row = False
+
+        if self._live() and self._lighting_params() != lit_params:
+            self._publish_lighting(exclusive=self.model.wavelength != lit_params[0])
 
     @observe(f"model:{CHAIN_ROW_PARAM_TRAITS_EXPRESSION}")
     def _sync_panel_to_selected_row(self, event):
@@ -960,14 +996,34 @@ class FluorescenceControlsController(BaseStatusController):
             step_desc = "step"
 
         def _run():
+            failure = ""
+
             try:
                 capture_service.run_burst(
                     entries, step_desc=step_desc, dotted_id=dotted_id
                 )
             except Exception as e:
                 logger.error(f"Capture burst failed: {e}")
+                failure = str(e) or type(e).__name__
+
+            GUI.invoke_later(self._burst_finished, failure)
 
         threading.Thread(target=_run, daemon=True).start()
+
+    def _burst_finished(self, failure):
+        """GUI thread, after a burst: it left every LED off, so the light
+        toggle follows (with the stream off the toggle is only staged and
+        keeps its state), and a ``failure`` reason is shown."""
+        if self.model.stream_active:
+            self.model.light_on = False
+
+        if failure:
+            error(
+                None,
+                f"The capture stopped before it finished: {failure}\n\n"
+                f"Images saved before that are kept.",
+                title="Capture Failed",
+            )
 
     def run_capture(self):
         """Burst the current chain's TICKED entries."""

@@ -39,6 +39,8 @@ from .consts import (
 LedIndex = Annotated[int, Field(ge=0, le=len(LED_WAVELENGTHS) - 1)]
 #: An LED duty percentage.
 LedDuty = Annotated[int, Field(ge=LED_DUTY_MIN, le=LED_DUTY_MAX)]
+#: An LED PWM frequency (Hz).
+LedFrequency = Annotated[int, Field(ge=LED_FREQUENCY_MIN, le=LED_FREQUENCY_MAX)]
 #: A channel's share of the intensity in a Multi-Channel mix (%).
 LedProportion = Annotated[int, Field(ge=0, le=100)]
 
@@ -65,17 +67,19 @@ class SetLedData(_LedCommand):
     ``exclusive`` turns every other LED off first (``led_off`` then the LED
     command) INSIDE one backend handler — the standalone UI's wavelength
     switch sent the two commands separately, but separate pub/sub messages
-    have no ordering guarantee across the worker pool.
+    have no ordering guarantee across the worker pool. ``frequency`` (Hz), when
+    given, is set before the LED is lit, in that handler for the same reason.
     """
 
     duty: int = Field(ge=0, le=LED_DUTY_MAX)
     exclusive: bool = False
+    frequency: LedFrequency | None = None
 
 
 class SetLedFrequencyData(_LedCommand):
     """LED PWM frequency -> ``ledf_<index>_<frequency>`` (Hz)."""
 
-    frequency: int = Field(ge=LED_FREQUENCY_MIN, le=LED_FREQUENCY_MAX)
+    frequency: LedFrequency
 
 
 class SetLedIntensitiesData(BaseModel):
@@ -83,10 +87,12 @@ class SetLedIntensitiesData(BaseModel):
 
     Channels missing from the mapping are left as they are, so a sender that
     wants a clean mix lists every channel (zero for the ones to keep off).
+    ``frequency`` (Hz), when given, is set on the listed channels first.
     """
 
     model_config = ConfigDict(extra="forbid")
     intensities: dict[LedIndex, LedDuty] = Field(min_length=1)
+    frequency: LedFrequency | None = None
 
 
 class ProtocolSetFluorescenceData(_LedCommand):
@@ -100,7 +106,7 @@ class ProtocolSetFluorescenceData(_LedCommand):
     led: LedIndex | None = None
     duty: LedDuty | None = None
     intensities: dict[LedIndex, LedDuty] | None = None
-    frequency: int = Field(ge=LED_FREQUENCY_MIN, le=LED_FREQUENCY_MAX)
+    frequency: LedFrequency
     settle_s: float = Field(ge=0.0, le=60.0)
 
     @model_validator(mode="after")
@@ -162,8 +168,8 @@ class SetLedIntensitiesPublisher(ValidatedTopicPublisher):
 
     validator_class = SetLedIntensitiesData
 
-    def publish(self, *, intensities, **kw):
-        super().publish({"intensities": intensities}, **kw)
+    def publish(self, *, intensities, frequency=None, **kw):
+        super().publish({"intensities": intensities, "frequency": frequency}, **kw)
 
 
 set_led_intensities_publisher = SetLedIntensitiesPublisher(topic=SET_LED_INTENSITIES)
