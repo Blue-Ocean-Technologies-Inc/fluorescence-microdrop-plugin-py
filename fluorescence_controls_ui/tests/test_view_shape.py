@@ -96,6 +96,13 @@ def test_chain_buttons_present():
     assert "run_capture_button" in names
 
 
+def test_capture_buttons_grey_out_during_a_burst():
+    from fluorescence_controls_ui.view import chain_group
+
+    for name in ("capture_selected_button", "run_capture_button"):
+        assert "not burst_running" in _find(chain_group, name).enabled_when
+
+
 def test_delete_button_present_in_chain_group():
     from fluorescence_controls_ui.view import UnifiedView
 

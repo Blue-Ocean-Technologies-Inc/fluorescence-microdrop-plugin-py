@@ -66,6 +66,13 @@ def test_set_led_exclusive_is_off_then_on_in_one_handler(service):
     assert service.proxy.sent == ["led_off", "led_2_15"]
 
 
+def test_set_led_sets_the_frequency_before_the_led_is_lit(service):
+    service.on_set_led_request(
+        json.dumps({"led": 2, "duty": 15, "exclusive": True, "frequency": 1000})
+    )
+    assert service.proxy.sent == ["ledf_2_1000", "led_off", "led_2_15"]
+
+
 def test_set_led_frequency(service):
     service.on_set_led_frequency_request(json.dumps({"led": 1, "frequency": 40000}))
     assert service.proxy.sent == ["ledf_1_40000"]
@@ -84,6 +91,8 @@ def test_payload_bounds_are_enforced():
         SetLedData(led=6, duty=50)  # only 6 LEDs (0-5)
     with pytest.raises(ValidationError):
         SetLedFrequencyData(led=0, frequency=0)
+    with pytest.raises(ValidationError):
+        SetLedData(led=0, duty=50, frequency=0)
 
 
 def test_raw_passthrough(service):
@@ -96,6 +105,12 @@ def test_set_led_intensities_sets_every_listed_channel_in_order(service):
     body = json.dumps({"intensities": {"3": 0, "0": 40, "5": 100}})
     service.on_set_led_intensities_request(body)
     assert service.proxy.sent == ["led_0_40", "led_3_0", "led_5_100"]
+
+
+def test_set_led_intensities_sets_every_frequency_before_any_duty(service):
+    body = json.dumps({"intensities": {"1": 20, "0": 40}, "frequency": 1000})
+    service.on_set_led_intensities_request(body)
+    assert service.proxy.sent == ["ledf_0_1000", "ledf_1_1000", "led_0_40", "led_1_20"]
 
 
 def test_set_led_intensities_holds_the_transaction_lock(service):

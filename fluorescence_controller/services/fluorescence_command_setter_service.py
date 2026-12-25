@@ -54,14 +54,20 @@ class FluorescenceCommandSetterService(HasTraits):
         self.proxy.send_command(body)
 
     def on_set_led_request(self, body):
-        """Drive one LED. ``exclusive`` runs the off->on sequence atomically
-        here (one handler invocation), never as two pub/sub messages. The
-        transaction lock keeps the pair contiguous on the wire — handlers
-        run on a multi-threaded worker pool."""
+        """Drive one LED. ``frequency`` and ``exclusive`` run the
+        frequency->off->on sequence atomically here (one handler
+        invocation), never as separate pub/sub messages. The transaction
+        lock keeps the sequence contiguous on the wire — handlers run on a
+        multi-threaded worker pool."""
         data = SetLedData(**json.loads(body))
+
         with self.proxy.transaction_lock:
+            if data.frequency is not None:
+                self.proxy.send_command(f"ledf_{data.led}_{data.frequency}")
+
             if data.exclusive:
                 self.proxy.send_command("led_off")
+
             self.proxy.send_command(f"led_{data.led}_{data.duty}")
 
     def on_set_led_intensities_request(self, body):
@@ -69,10 +75,15 @@ class FluorescenceCommandSetterService(HasTraits):
         call. The firmware has no multi-duty command, so each channel gets
         its own led_<index>_<duty> line; the transaction lock keeps the
         sequence contiguous on the wire, so no other request can land in
-        the middle of a mix."""
+        the middle of a mix. ``frequency`` goes to every listed channel
+        before any is lit."""
         data = SetLedIntensitiesData(**json.loads(body))
 
         with self.proxy.transaction_lock:
+            if data.frequency is not None:
+                for led in sorted(data.intensities):
+                    self.proxy.send_command(f"ledf_{led}_{data.frequency}")
+
             for led, duty in sorted(data.intensities.items()):
                 self.proxy.send_command(f"led_{led}_{duty}")
 

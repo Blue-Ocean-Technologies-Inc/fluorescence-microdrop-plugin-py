@@ -165,7 +165,10 @@ def test_picking_while_lit_relights_the_mix(controller, model, published):
 
     intensities = {str(index): 0 for index in range(len(LED_WAVELENGTHS))}
     intensities["1"] = 40
-    assert published[-1] == (SET_LED_INTENSITIES, {"intensities": intensities})
+    assert published[-1] == (
+        SET_LED_INTENSITIES,
+        {"intensities": intensities, "frequency": None},
+    )
 
 
 def test_picking_re_saves_into_the_selected_mix_row(controller, model):

@@ -44,7 +44,7 @@ from pyface.gui import GUI
 
 # Microdrop package imports.
 from device_viewer.consts import CAPTURES_DIR_NAME, RAW_CAPTURES_SUBDIR
-from fluorescence_controller.consts import ALL_LEDS_OFF
+from fluorescence_controller.consts import LED_FREQUENCY_MIN
 from fluorescence_controller.datamodels import (
     protocol_set_fluorescence_publisher,
 )
@@ -56,9 +56,6 @@ from fluorescence_protocol_controls.capture_chain import (
 from fluorescence_protocol_controls.consts import LED_STABILIZATION_S
 from microdrop_application.helpers import get_current_experiment_directory
 from pluggable_protocol_tree.execution.step_context import wait_first
-
-# Microdrop utils imports.
-from microdrop_utils.dramatiq_pub_sub_helpers import publish_message
 
 # Local imports.
 from .cameras.asi_thread import (
@@ -379,12 +376,12 @@ def run_burst(
     """Fire the chain's ticked entries in order: apply camera settings,
     publish the LED state, wait for the backend's applied ack, wait out the
     entry's camera lead time, capture. Runs on the pane's burst worker
-    thread, so the lead-time sleep never blocks the GUI. ALL_LEDS_OFF
-    always fires on the way out — even on error/timeout — so a failed
-    burst can never leave a light on."""
-    folder = burst_folder(step_desc, dotted_id)
-
+    thread, so the lead-time sleep never blocks the GUI. The LEDs are always
+    turned off on the way out — even on error/timeout — so a failed burst
+    does not leave a light on."""
     try:
+        folder = burst_folder(step_desc, dotted_id)
+
         for entry in on_board(ticked(entries)):
             apply_camera_settings(entry)
             arm_applied()
@@ -403,6 +400,21 @@ def run_burst(
 
             save_entry_capture(entry, folder, step_desc=step_desc, dotted_id=dotted_id)
     finally:
-        publish_message(topic=ALL_LEDS_OFF, message="")
+        _turn_leds_off(applied_timeout)
 
     return folder
+
+
+def _turn_leds_off(timeout: float) -> None:
+    """Turn every LED off and wait for the ack: requests are handled in no
+    fixed order, so an unacknowledged off could land after the pane relights
+    the LEDs. A missing ack (the board is gone) is only logged; the images
+    are saved by then."""
+    arm_applied()
+    # The request needs a valid frequency, which an off ignores.
+    protocol_set_fluorescence_publisher.publish(
+        light_on=False, frequency=LED_FREQUENCY_MIN, settle_s=0
+    )
+
+    if not wait_applied(timeout):
+        logger.warning("LEDs off not acknowledged after the capture burst")

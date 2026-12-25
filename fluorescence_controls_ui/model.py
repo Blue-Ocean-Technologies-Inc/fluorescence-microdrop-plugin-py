@@ -104,6 +104,11 @@ class FluorescenceStatusModel(BaseStatusModel, CapturePhases):
     # board always starts silent), like light_on.
     stream_active = Bool(False, desc="LED board control active")
 
+    #: True while a pane capture burst drives the LEDs: lighting edits are
+    #: staged until it ends, and no second burst starts. Written on the GUI
+    #: thread only.
+    burst_running = Bool(False)
+
     # Fired by the controller when a lighting edit is staged because the
     # stream is off; the dock pane shows a one-time warning in response.
     stream_off_edit_warning = Event()
